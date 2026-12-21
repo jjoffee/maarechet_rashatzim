@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מערכת שבצ"ק וחלוקת משימות — מחלקת רשתות</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Heebo', 'Assistant', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Heebo', 'Assistant', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    details > summary {
+      list-style: none;
+    }
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+    details[open] > summary .chevron-icon {
+      transform: rotate(180deg);
+    }
+    .chevron-icon {
+      transition: transform 0.2s ease;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    .shavtzak-cell {
+      transition: filter 0.12s ease;
+      user-select: none;
+    }
+    .shavtzak-cell:hover {
+      filter: brightness(0.94);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION HEADER WITH EXACTLY TWO CLEAN TABS -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 border-b border-slate-800 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 font-black text-sm">
+          רשת
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">מערכת שבצ"ק וחלוקת משימות</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">מחלקת רשתות • ניהול נוכחות ושיבוץ יומי</p>
+        </div>
+      </div>
+
+      <!-- TWO TABS ONLY (NO WEEK ARROWS) -->
+      <nav class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button id="tab-shavtzak" onclick="switchTab('shavtzak')" class="px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs">
+          📅 שבצ"ק (סידור שבועי)
+        </button>
+        <button id="tab-missions" onclick="switchTab('missions')" class="px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition">
+          ⚡ חלוקת משימות
+        </button>
+      </nav>
+
+      <!-- Subtle Reset Option -->
+      <button onclick="openResetModal()" class="text-[11px] text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition" title="איפוס נתונים לברירת מחדל">
+        🔄 איפוס
+      </button>
+    </div>
+  </header>
+
+  <!-- FLOATING TOAST NOTIFICATIONS -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-5">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: 📅 שבצ"ק (סידור שבועי)                                         -->
+    <!-- ===================================================================== -->
+    <section id="view-shavtzak" class="space-y-4">
+
+      <!-- Compact Control Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+            <label for="week-start-input" class="text-xs font-bold text-slate-700">תחילת שבוע (יום א׳):</label>
+            <input type="date" id="week-start-input" onchange="handleWeekStartChange(this.value)" class="text-xs font-extrabold text-slate-900 bg-transparent focus:outline-none cursor-pointer" />
+          </div>
+          <span id="shavtzak-range-badge" class="text-xs font-bold text-slate-500">20/12 – 26/12 • 21 חיילים</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openSoldierModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1.5">
+            <span>+ הוסף חייל</span>
+          </button>
+          <button onclick="exportShavtzakPNG()" id="export-png-btn" class="px-4 py-2 rounded-xl bg-[#25d366] hover:bg-[#1ebe5d] text-slate-950 text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
+            <span>📸 הורד תמונת שבצ"ק לווטסאפ</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- EXPORTABLE SCHEDULE WRAPPER (Captured cleanly by html2canvas) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-2xs overflow-x-auto">
+        <div id="shavtzak-capture-area" class="bg-white p-2 inline-block min-w-full">
+          <!-- Export Header Banner -->
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <div class="text-sm font-black text-slate-900" id="capture-title">שבצ"ק מחלקת רשתות • 20/12 - 26/12</div>
+            <div class="text-[11px] font-bold text-slate-500">תא לבן = נוכח במחלקה</div>
+          </div>
+
+          <table class="w-full border-collapse text-center text-xs sm:text-sm border-2 border-slate-800">
+            <thead id="shavtzak-thead"></thead>
+            <tbody id="shavtzak-tbody"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-2.5 px-1">
+          💡 <strong>טיפ:</strong> לחץ על כל משבצת בטבלה כדי לשנות סטטוס צבע. לחץ על <strong>שם החייל</strong> (בעמודה הימנית) כדי לשנות שם, תפקיד או להסיר מהסגל.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: ⚡ חלוקת משימות                                               -->
+    <!-- ===================================================================== -->
+    <section id="view-missions" class="hidden space-y-4">
+
+      <!-- Top Day Selector & Quick Actions -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-700">בחר יום לשיבוץ:</span>
+            <span id="missions-active-day-label" class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">יום שני • דצמ׳-21</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="smartAutoAssign()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-2xs transition flex items-center gap-1.5">
+              <span>✨ שיבוץ אוטומטי חכם</span>
+            </button>
+            <button onclick="openTaskModal()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+              + משימה חדשה
+            </button>
+          </div>
+        </div>
+
+        <!-- 7-Day Pills -->
+        <div id="missions-day-pills" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+
+      <!-- Main Split Layout: Collapsible Accordions (7 cols) + WhatsApp Preview (5 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left / Main Column: Collapsible Accordions -->
+        <div class="lg:col-span-7 space-y-3">
+
+          <!-- ACCORDION 1: TODAY'S PERSONNEL & PRESENCE (Collapsed by default) -->
+          <details class="bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary class="px-4 py-3 cursor-pointer flex items-center justify-between gap-2 select-none hover:bg-slate-50 rounded-2xl transition">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-sm text-slate-900" id="accordion-presence-title">👥 סגל ונוכחות היום (0 נוכחים / 0 נעדרים)</span>
+              </div>
+              <svg class="w-4 h-4 text-slate-400 chevron-icon shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-slate-100 space-y-3">
+              <div>
+                <div class="text-xs font-bold text-emerald-800 mb-1.5">נוכחים וזמינים היום (תא לבן / זמין):</div>
+                <div id="present-badges-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-red-800 mb-1.5">נעדרים / מוגבלים היום:</div>
+                <div id="absent-badges-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </details>
+
+          <!-- ACCORDION 2: DAILY ROUTINE MISSIONS & REPORTS (Open by default) -->
+          <details open class="bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary class="px-4 py-3 cursor-pointer flex items-center justify-between gap-2 select-none hover:bg-slate-50 rounded-2xl transition">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm text-slate-900">⚡ משימות שגרה יומיות ודוחות</span>
+                <span id="routine-counter-pill" class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">0/7</span>
+              </div>
+              <svg class="w-4 h-4 text-slate-400 chevron-icon shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div id="routine-tasks-list" class="px-4 pb-4 pt-1 border-t border-slate-100 divide-y divide-slate-100"></div>
+          </details>
+
+          <!-- ACCORDION 3: PROJECTS, MAPPINGS & OVERLAPS (Collapsed by default) -->
+          <details class="bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary class="px-4 py-3 cursor-pointer flex items-center justify-between gap-2 select-none hover:bg-slate-50 rounded-2xl transition">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm text-slate-900">🛠️ פרויקטים, מיפויים וחפיפות</span>
+                <span id="project-counter-pill" class="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">0/5</span>
+              </div>
+              <svg class="w-4 h-4 text-slate-400 chevron-icon shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div id="project-tasks-list" class="px-4 pb-4 pt-1 border-t border-slate-100 divide-y divide-slate-100"></div>
+          </details>
+
+          <!-- ACCORDION 4: WEEKLY FAIRNESS & WORKLOAD TRACKER (Collapsed by default) -->
+          <details class="bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary class="px-4 py-3 cursor-pointer flex items-center justify-between gap-2 select-none hover:bg-slate-50 rounded-2xl transition">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm text-slate-900">📊 מעקב הוגנות ועומסים</span>
+                <span class="text-[11px] text-slate-500">חלוקת דוחות שבועית ומניעת שחיקה</span>
+              </div>
+              <svg class="w-4 h-4 text-slate-400 chevron-icon shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div class="p-4 border-t border-slate-100 overflow-x-auto">
+              <table id="fairness-table" class="w-full text-right text-xs border-collapse"></table>
+            </div>
+          </details>
+
+        </div>
+
+        <!-- Right Column: WhatsApp Missions Message Generator -->
+        <div class="lg:col-span-5 sticky top-18">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-[#075e54] text-white px-4 py-3 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-base">💬</span>
+                <div>
+                  <h2 class="text-sm font-extrabold leading-tight">הודעת משימות לווטסאפ</h2>
+                  <p class="text-[11px] text-emerald-200">מתעדכן אוטומטית עם שמות ותג"בים</p>
+                </div>
+              </div>
+              <button onclick="copyWhatsAppMessage()" id="copy-wa-btn" class="px-3.5 py-1.5 rounded-xl bg-[#25d366] hover:bg-[#1ebe5d] text-slate-950 font-extrabold text-xs shadow-xs transition">
+                📋 העתק הודעה לווטסאפ
+              </button>
+            </div>
+
+            <div class="bg-[#efeae2] p-3">
+              <div class="bg-[#d9fdd3] rounded-2xl rounded-tr-none p-3 shadow-2xs border border-emerald-200">
+                <textarea id="whatsapp-output" rows="21" class="w-full bg-transparent text-xs sm:text-[13px] leading-relaxed font-sans resize-y focus:outline-none text-slate-900" dir="rtl"></textarea>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1 pt-1 border-t border-emerald-300/40">
+                  <span>ניתן לערוך ידנית לפני ההעתקה</span>
+                  <span id="wa-chars">0 תווים</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: CELL STATUS POPUP (TAB 1)                                      -->
+  <!-- ======================================================================= -->
+  <div id="status-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="status-modal-title" class="text-sm font-extrabold">עדכון סטטוס</h3>
+          <p id="status-modal-sub" class="text-[11px] text-slate-300"></p>
+        </div>
+        <button onclick="closeModal('status-modal')" class="p-1 rounded-lg hover:bg-slate-800 text-slate-300">✕</button>
+      </div>
+      <div id="status-options-list" class="p-3.5 grid grid-cols-2 gap-1.5"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: ADD / EDIT SOLDIER                                             -->
+  <!-- ======================================================================= -->
+  <div id="soldier-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="soldier-modal-title" class="text-base font-extrabold">הוספת חייל חדש</h3>
+        <button onclick="closeModal('soldier-modal')" class="p-1 rounded-lg hover:bg-slate-800 text-slate-300">✕</button>
+      </div>
+      <form onsubmit="saveSoldierForm(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="soldier-edit-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">שם החייל *</label>
+          <input type="text" id="soldier-name-input" required placeholder="לדוגמה: נתנאל פ / יובל" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">תפקיד</label>
+          <select id="soldier-role-input" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="חייל">חייל</option>
+            <option value='רש"צ'>רש"צ</option>
+            <option value='אחמ"ש'>אחמ"ש</option>
+            <option value="חופף">חופף</option>
+            <option value='מ"מ'>מ"מ</option>
+          </select>
+        </div>
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="soldier-delete-btn" onclick="deleteSoldier()" class="hidden px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+            🗑️ הסר מהסגל
+          </button>
+          <div class="flex items-center gap-2 mr-auto">
+            <button type="button" onclick="closeModal('soldier-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">ביטול</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">שמור</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: SMART SOLDIER ASSIGN PICKER WITH CONFLICT WARNINGS             -->
+  <!-- ======================================================================= -->
+  <div id="picker-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <span class="text-[11px] text-blue-300 font-bold">שיבוץ חיילים למשימה</span>
+          <h3 id="picker-title" class="text-base font-extrabold">שם המשימה</h3>
+        </div>
+        <button onclick="closePickerModal()" class="p-1 rounded-lg hover:bg-slate-800 text-slate-300">✕</button>
+      </div>
+
+      <!-- Conflict / Availability Warning Alert -->
+      <div id="picker-alert" class="hidden mx-4 mt-3 p-3 rounded-xl bg-red-50 border-2 border-red-500 text-red-950">
+        <h4 id="picker-alert-title" class="font-extrabold text-xs text-red-800">⚠️ התראת זמינות!</h4>
+        <p id="picker-alert-desc" class="text-xs text-red-700 mt-0.5"></p>
+        <div class="mt-2 flex items-center gap-2">
+          <button id="picker-override-btn" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold">
+            שבץ בכל זאת (אישור מפקד)
+          </button>
+          <button onclick="hidePickerAlert()" class="px-3 py-1 rounded-lg bg-white text-slate-700 text-xs font-bold border border-slate-300">
+            בטל
+          </button>
+        </div>
+      </div>
+
+      <div class="px-4 pt-3 pb-2 border-b border-slate-100">
+        <input type="text" id="picker-search" oninput="renderPickerList()" placeholder="חיפוש חייל..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+
+      <div id="picker-list" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1"></div>
+
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <span id="picker-count-label" class="text-xs font-bold text-slate-600">משובצים: 0</span>
+        <button onclick="closePickerModal()" class="px-5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">סיום</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: ADD / EDIT TASK + 5-MINUTE STEP TAGAV BUILDER                  -->
+  <!-- ======================================================================= -->
+  <div id="task-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="task-modal-title" class="text-base font-extrabold">עריכת משימה ותג"בים</h3>
+        <button onclick="closeModal('task-modal')" class="p-1 rounded-lg hover:bg-slate-800 text-slate-300">✕</button>
+      </div>
+      <form onsubmit="saveTaskForm(event)" class="p-5 space-y-3.5 overflow-y-auto">
+        <input type="hidden" id="task-edit-id" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">שם המשימה *</label>
+          <input type="text" id="task-title-input" required placeholder='לדוגמה: דו"ח מתגים' class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">קטגוריה</label>
+            <select id="task-category-input" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="routine">⚡ משימת שגרה יומית</option>
+              <option value="project">🛠️ פרויקט / חפיפה</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">כמות חיילים נדרשת</label>
+            <input type="number" id="task-slots-input" min="1" max="15" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <!-- 5-MINUTE STEP TAGAV BUILDER -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-extrabold text-slate-800">🕛 הגדרת תג"ב / שעות (קפיצות של 5 דקות)</label>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="tagav-time-select" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white">
+              <!-- Populated with 07:00 to 23:55 in 5-min steps -->
+            </select>
+            <input type="text" id="tagav-note-input" placeholder="הערה לשעה (אופציונלי, למשל: סבב 1)" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+            <button type="button" onclick="addTagavSlotToForm()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">
+              + הוסף שעה
+            </button>
+          </div>
+          <div id="modal-tagav-chips" class="flex flex-wrap gap-1.5 pt-1"></div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">או טקסט תג"ב חופשי (למשל: סגירה לאחר אישור רש"צ):</label>
+            <input type="text" id="task-custom-deadline" placeholder="ללא שעה קבועה / טקסט חופשי" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">הנחיות ביצוע *</label>
+          <textarea id="task-desc-input" rows="3" required placeholder="הנחיות מפורטות..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="task-delete-btn" onclick="deleteTask()" class="hidden px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+            🗑️ מחק משימה
+          </button>
+          <div class="flex items-center gap-2 mr-auto">
+            <button type="button" onclick="closeModal('task-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">ביטול</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">שמור משימה</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 5: RESET CONFIRMATION                                             -->
+  <!-- ======================================================================= -->
+  <div id="reset-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 text-center space-y-3">
+      <h3 class="text-base font-extrabold text-slate-900">איפוס נתונים לברירת מחדל?</h3>
+      <p class="text-xs text-slate-500">כל השינויים יאופסו לסגל המקורי (21 חיילים) ולמשימות המחלקה.</p>
+      <div class="flex items-center justify-center gap-2 pt-2">
+        <button onclick="closeModal('reset-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">ביטול</button>
+        <button onclick="confirmReset()" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">אפס נתונים</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATUS CONFIGURATION (EXACT MATCH TO USER REQUIREMENTS & PHOTO)
+    // =========================================================================
+    const STATUS_CONFIG = {
+      present: {
+        id: 'present',
+        label: 'נוכח במחלקה',
+        shortLabel: 'נוכח',
+        bg: '#ffffff',
+        text: '#0f172a',
+        border: '#cbd5e1',
+        bold: false,
+        severity: 'ok', // fully available
+        description: 'נוכח בבסיס וזמין לכל המשימות'
+      },
+      shabbat: {
+        id: 'shabbat',
+        label: 'סוגר שבת/חג',
+        shortLabel: 'סוגר שבת/חג',
+        bg: '#7dd3fc',
+        text: '#082f49',
+        border: '#0284c7',
+        bold: false,
+        severity: 'ok',
+        description: 'סוגר שבת/חג וזמין במחלקה'
+      },
+      hafifa_closed: {
+        id: 'hafifa_closed',
+        label: 'חפיפה סגורה',
+        shortLabel: 'חפיפה סגורה',
+        bg: '#86efac',
+        text: '#052e16',
+        border: '#16a34a',
+        bold: true,
+        severity: 'ok',
+        description: 'בחפיפה סגורה — זמין'
+      },
+      tamal: {
+        id: 'tamal',
+        label: 'תמ"ל',
+        shortLabel: 'תמ"ל',
+        bg: '#fde047',
+        text: '#422006',
+        border: '#ca8a04',
+        bold: false,
+        severity: 'warn',
+        description: 'בתמ"ל — יש לוודא זמינות'
+      },
+      early_exit: {
+        id: 'early_exit',
+        label: 'יציאה מוקדמת',
+        shortLabel: 'יציאה מוקדמת',
+        bg: '#fed7aa',
+        text: '#7c2d12',
+        border: '#ea580c',
+        bold: false,
+        severity: 'early',
+        description: 'יוצא מוקדם (אזהרה למשימות אחרי 13:30)'
+      },
+      hafnaya: {
+        id: 'hafnaya',
+        label: 'הפנייה',
+        shortLabel: 'הפנייה',
+        bg: '#0284c7',
+        text: '#ffffff',
+        border: '#0369a1',
+        bold: false,
+        severity: 'warn',
+        description: 'בהפנייה רפואית — זמינות מוגבלת'
+      },
+      night_shift: {
+        id: 'night_shift',
+        label: 'משמרת לילה',
+        shortLabel: 'משמרת לילה',
+        bg: '#f43f5e',
+        text: '#ffffff',
+        border: '#be123c',
+        bold: true,
+        severity: 'warn',
+        description: 'משובץ למשמרת לילה'
+      },
+      after_shift: {
+        id: 'after_shift',
+        label: 'אחרי משמרת',
+        shortLabel: 'אחרי משמרת',
+        bg: '#c084fc',
+        text: '#2e1065',
+        border: '#7e22ce',
+        bold: false,
+        severity: 'block',
+        description: 'מנוחה אחרי משמרת לילה'
+      },
+      refresh: {
+        id: 'refresh',
+        label: 'יום התרעננות',
+        shortLabel: 'יום התרעננות',
+        bg: '#4ade80',
+        text: '#052e16',
+        border: '#15803d',
+        bold: false,
+        severity: 'warn',
+        description: 'נמצא ביום התרעננות'
+      },
+      vacation: {
+        id: 'vacation',
+        label: 'חופש',
+        shortLabel: 'חופש',
+        bg: '#fb923c',
+        text: '#431407',
+        border: '#c2410c',
+        bold: false,
+        severity: 'warn',
+        description: 'בחופש / רגילה'
+      },
+      gimelim: {
+        id: 'gimelim',
+        label: 'גימלים',
+        shortLabel: 'גימלים',
+        bg: '#ef4444',
+        text: '#ffffff',
+        border: '#991b1b',
+        bold: true,
+        severity: 'hard_block',
+        description: 'בחופשת מחלה (גימלים)'
+      }
+    };
+
+    const LEGEND_ORDER = [
+      'night_shift',
+      'after_shift',
+      'gimelim',
+      'refresh',
+      'hafnaya',
+      'hafifa_closed',
+      'shabbat',
+      'early_exit',
+      'vacation',
+      'tamal',
+      'present'
+    ];
+
+    // =========================================================================
+    // 2. INITIAL 21 SOLDIERS (EXACT NAMES & SCHEDULE FROM PHOTO)
+    // =========================================================================
+    const INITIAL_SOLDIERS = [
+      { id: 's1', name: 'שיאן', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's2', name: 'אליאל', role: 'חייל', statuses: ['gimelim', 'gimelim', 'present', 'present', 'night_shift', 'after_shift', 'refresh'] },
+      { id: 's3', name: 'שאול', role: 'רש"צ', statuses: ['night_shift', 'after_shift', 'present', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's4', name: 'נתנאל פ', role: 'חופף', statuses: ['hafifa_closed', 'present', 'present', 'present', 'early_exit', 'refresh', 'refresh'] },
+      { id: 's5', name: 'עידו ל', role: 'חייל', statuses: ['after_shift', 'vacation', 'present', 'night_shift', 'after_shift', 'shabbat', 'shabbat'] },
+      { id: 's6', name: 'דניאל ק', role: 'חייל', statuses: ['after_shift', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's7', name: 'עידו ב', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's8', name: 'ליאב', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'shabbat', 'shabbat'] },
+      { id: 's9', name: 'רועי', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's10', name: 'דניאל י', role: 'אחמ"ש', statuses: ['after_shift', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's11', name: 'נועם ר', role: 'חייל', statuses: ['present', 'hafnaya', 'present', 'hafnaya', 'present', 'refresh', 'refresh'] },
+      { id: 's12', name: 'נתנאל ג', role: 'חייל', statuses: ['early_exit', 'present', 'present', 'early_exit', 'present', 'refresh', 'refresh'] },
+      { id: 's13', name: 'נועם ב', role: 'חייל', statuses: ['hafnaya', 'night_shift', 'after_shift', 'present', 'present', 'refresh', 'refresh'] },
+      { id: 's14', name: 'רון ש', role: 'חייל', statuses: ['present', 'vacation', 'present', 'present', 'vacation', 'refresh', 'refresh'] },
+      { id: 's15', name: 'אורי', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'vacation', 'refresh', 'refresh'] },
+      { id: 's16', name: 'תום', role: 'חייל', statuses: ['vacation', 'present', 'night_shift', 'after_shift', 'night_shift', 'shabbat', 'shabbat'] },
+      { id: 's17', name: 'מתן', role: 'חייל', statuses: ['night_shift', 'after_shift', 'present', 'night_shift', 'after_shift', 'refresh', 'refresh'] },
+      { id: 's18', name: 'עמרי', role: 'חייל', statuses: ['present', 'present', 'night_shift', 'after_shift', 'vacation', 'refresh', 'refresh'] },
+      { id: 's19', name: 'גיא', role: 'חייל', statuses: ['present', 'night_shift', 'after_shift', 'vacation', 'vacation', 'refresh', 'refresh'] },
+      { id: 's20', name: 'עידן', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'shabbat', 'shabbat'] },
+      { id: 's21', name: 'מיכאל', role: 'חופף', statuses: ['vacation', 'hafifa_closed', 'present', 'present', 'present', 'refresh', 'refresh'] }
+    ];
+
+    // =========================================================================
+    // 3. INITIAL MISSIONS WITH STRUCTURED TAGAVS
+    // =========================================================================
+    const INITIAL_MISSIONS = [
+      {
+        id: 'm_switches',
+        title: 'דו"ח מתגים',
+        category: 'routine',
+        slots: 1,
+        tagavs: [{ time: '10:30', note: '' }],
+        customDeadline: '',
+        description: 'העלאת כלל המתגים האפשריים שלמטה ולאחר מכן צירוף תמונה של הדוח לקבוצה בעת סיומו עם רשימה של כלל השינויים'
+      },
+      {
+        id: 'm_trunks',
+        title: 'דו"ח עורקים',
+        category: 'routine',
+        slots: 2,
+        tagavs: [{ time: '10:30', note: '' }],
+        customDeadline: '',
+        description: '*גם היום העלאת כלל העורקים לבדיקת כשירות של שתי הליבות* ולאחר מכן צירוף תמונה של הדוח לקבוצה בעת סיומו עם רשימה של כלל השינויים'
+      },
+      {
+        id: 'm_sd_scan',
+        title: 'סריקת מערכת הSD',
+        category: 'routine',
+        slots: 1,
+        tagavs: [
+          { time: '10:00', note: 'רשימת פניות פתוחות, החזרת פניות ובדיקת נפות' },
+          { time: '11:30', note: 'דיווח בNOC עדכונים ותיוג נו"ב אם נפה לא נפתחה' },
+          { time: '14:00', note: 'החזרת שאר הפניות שטופלו/בוצעו' }
+        ],
+        customDeadline: '',
+        description: 'מצרפים תמונה של הSD ורשימה של כלל הפניות הפתוחות, פניות שטופלו/בוצעו להחזיר לNOC לסגירה ולציין בקבוצה מה הוחזר, לשלוח את הפירוט SD בקבוצת NOC עדכונים.'
+      },
+      {
+        id: 'm_laptops',
+        title: 'דו"ח אמצעים ולפטופים',
+        category: 'routine',
+        slots: 1,
+        tagavs: [{ time: '15:30', note: 'ביצוע' }],
+        customDeadline: '',
+        description: 'לוודא שכלל האמצעים נמצאים ולתקף בקובץ, פערים בציוד יש לתקף בדוח ולעדכן אחמ"ש/רש"צ ולאחר מכן צירוף תמונה של הדוח בעת סיומו'
+      },
+      {
+        id: 'm_magen2',
+        title: 'פתיחת ערכת מגן 2',
+        category: 'routine',
+        slots: 2,
+        tagavs: [],
+        customDeadline: 'סגירה לאחר אישור רש״צ/מ״מ',
+        description: 'פתיחת ערכת מגן 2 לבדיקת כשירות + ווידוא סנכרון מצפינים.\nכולל בדיקת אמצעים.'
+      },
+      {
+        id: 'm_magas23',
+        title: 'פתיחת ערכת מג״ס 23',
+        category: 'routine',
+        slots: 1,
+        tagavs: [],
+        customDeadline: 'סגירה לאחר אישור רש״צ/מ״מ',
+        description: 'פתיחת ערכת מג״ס 23 לבדיקת כשירות + ווידוא סנכרון מצפינים.\nכולל בדיקת אמצעים.'
+      },
+      {
+        id: 'm_outages',
+        title: 'צוות תקלות מתפרצות',
+        category: 'routine',
+        slots: 4,
+        tagavs: [],
+        customDeadline: 'טיפול ותמיכה בכל נפה שנפתחת',
+        description: 'יש להוציא דיווח בNOC עדכונים על כל תקלה שעולה וטיפול בה, *טיפול ותמיכה בכל נפה שנפתחת.*'
+      },
+      {
+        id: 'm_mappings',
+        title: 'תיקון קובץ המיפויים (BB01 / BB03)',
+        category: 'project',
+        slots: 5,
+        tagavs: [],
+        customDeadline: '',
+        description: 'תיקון קובץ המיפויים, יש מקרא ששאול הכין לשים לב ולתקן בהתאם.'
+      },
+      {
+        id: 'm_netop',
+        title: 'פרוייקט NeTop',
+        category: 'project',
+        slots: 3,
+        tagavs: [],
+        customDeadline: 'סטטוס בסוף יום',
+        description: 'המשך עבודה על פרוייקט הNeTop, *במידה וישנם פערים לעדכן ושליחת סטטוס על התקדמות הפרוייקט בקבוצה בסוף יום.*'
+      },
+      {
+        id: 'm_splunk',
+        title: 'פרוייקט Splunk',
+        category: 'project',
+        slots: 2,
+        tagavs: [],
+        customDeadline: 'סטטוס בסוף יום',
+        description: 'המשך עבודה על פרוייקט הSplunk, *שליחת סטטוס על התקדמות הפרוייקט בקבוצה בסוף יום.*'
+      },
+      {
+        id: 'm_tx1',
+        title: 'פרוייקט TX1',
+        category: 'project',
+        slots: 3,
+        tagavs: [],
+        customDeadline: 'סטטוס בסוף יום',
+        description: 'המשך עבודה על פרוייקט הTX1, *שליחת סטטוס על התקדמות הפרוייקט בקבוצה בסוף יום.*'
+      },
+      {
+        id: 'm_overlap_tests',
+        title: 'חפיפה ומבחנים (תקנם / רת"ח)',
+        category: 'project',
+        slots: 3,
+        tagavs: [],
+        customDeadline: '',
+        description: 'אחראי חפיפה וביצוע מבחני הסמכה (תקנם / רת"ח)'
+      }
+    ];
+
+    // Pre-populated Sunday (day 0) & Monday (day 1) so rotation warning works immediately
+    const INITIAL_ASSIGNMENTS = {
+      0: {
+        'm_switches': ['s7'],
+        'm_trunks': ['s9', 's18'],
+        'm_sd_scan': ['s8'],
+        'm_laptops': ['s20'], // עידן did laptops on Sunday -> flagged on Monday!
+        'm_magen2': ['s14', 's15'],
+        'm_magas23': ['s21'],
+        'm_outages': ['s1', 's11', 's19']
+      },
+      1: {
+        'm_switches': ['s4'],
+        'm_trunks': ['s17', 's18'],
+        'm_sd_scan': ['s6'],
+        'm_laptops': ['s13'],
+        'm_mappings': ['s9', 's20', 's18', 's13', 's19'],
+        'm_magen2': ['s20', 's18'],
+        'm_magas23': ['s19'],
+        'm_netop': ['s3', 's14', 's20'],
+        'm_splunk': ['s9', 's4'],
+        'm_tx1': ['s8', 's6', 's19'],
+        'm_outages': ['s15', 's9', 's18', 's10'],
+        'm_overlap_tests': ['s10', 's21', 's4']
+      }
+    };
+
+    // =========================================================================
+    // 4. APPLICATION STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'shavtzak_reshatot_v3';
+
+    let state = {
+      activeTab: 'shavtzak', // 'shavtzak' | 'missions'
+      weekStart: '2026-12-20',
+      selectedDayIdx: 1, // Default: יום שני דצמ׳-21
+      soldiers: [],
+      missions: [],
+      assignments: {} // keyed by dayIdx 0..6
+    };
+
+    let activeCellEdit = null;
+    let activePickerMissionId = null;
+    let modalTagavDraft = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state = { ...state, ...JSON.parse(raw) };
+        } else {
+          resetState(false);
+        }
+      } catch (e) {
+        resetState(false);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function resetState(notify = true) {
+      state.activeTab = 'shavtzak';
+      state.weekStart = '2026-12-20';
+      state.selectedDayIdx = 1;
+      state.soldiers = JSON.parse(JSON.stringify(INITIAL_SOLDIERS));
+      state.missions = JSON.parse(JSON.stringify(INITIAL_MISSIONS));
+      state.assignments = JSON.parse(JSON.stringify(INITIAL_ASSIGNMENTS));
+      saveState();
+      renderAll();
+      if (notify) showToast('הנתונים אופסו לברירת המחדל', 'info');
+    }
+
+    // =========================================================================
+    // 5. DATE CALCULATIONS (7 DAYS FROM SELECTED START DATE)
+    // =========================================================================
+    function getDaysArray() {
+      const [y, m, d] = (state.weekStart || '2026-12-20').split('-').map(Number);
+      const start = new Date(y, m - 1, d);
+      const fullNames = ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'יום שבת'];
+      const shortNames = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+      const heMonths = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
+
+      const arr = [];
+      for (let i = 0; i < 7; i++) {
+        const cur = new Date(start);
+        cur.setDate(start.getDate() + i);
+        const dayNum = cur.getDate();
+        const monthNum = cur.getMonth() + 1;
+        arr.push({
+          idx: i,
+          dayName: fullNames[i],
+          shortDay: shortNames[i],
+          heDate: `${heMonths[cur.getMonth()]}-${dayNum}`,
+          slashDate: `${dayNum}/${monthNum}`,
+          dotDate: `${dayNum}.${monthNum}`
+        });
+      }
+      return arr;
+    }
+
+    function handleWeekStartChange(val) {
+      if (!val) return;
+      state.weekStart = val;
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. HELPERS: AVAILABILITY, AFTERNOON CHECK & ROTATION
+    // =========================================================================
+    function isMissionAfter1330(mission) {
+      if (mission.tagavs && mission.tagavs.length > 0) {
+        return mission.tagavs.some(t => {
+          const [hh, mm] = t.time.split(':').map(Number);
+          return hh > 13 || (hh === 13 && mm >= 30);
+        });
+      }
+      return false;
+    }
+
+    function getDayAssignments(dayIdx) {
+      if (!state.assignments[dayIdx]) state.assignments[dayIdx] = {};
+      return state.assignments[dayIdx];
+    }
+
+    function getSoldierTasksForDay(soldierId, dayIdx) {
+      const dayAssign = getDayAssignments(dayIdx);
+      return state.missions.filter(m => (dayAssign[m.id] || []).includes(soldierId));
+    }
+
+    function getWeeklyRoutineCount(soldierId, missionId = null) {
+      let count = 0;
+      for (let d = 0; d < 7; d++) {
+        const dayAssign = state.assignments[d] || {};
+        for (const m of state.missions) {
+          if (m.category !== 'routine') continue;
+          if (missionId && m.id !== missionId) continue;
+          if ((dayAssign[m.id] || []).includes(soldierId)) count++;
+        }
+      }
+      return count;
+    }
+
+    function formatMissionTagavBadge(mission) {
+      const parts = [];
+      if (mission.tagavs && mission.tagavs.length > 0) {
+        parts.push(mission.tagavs.map(t => t.time).join(' | ') + '🕛');
+      }
+      if (mission.customDeadline) {
+        parts.push(mission.customDeadline);
+      }
+      return parts.join(' • ');
+    }
+
+    // =========================================================================
+    // 7. TAB NAVIGATION
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+
+      const viewShav = document.getElementById('view-shavtzak');
+      const viewMiss = document.getElementById('view-missions');
+      const btnShav = document.getElementById('tab-shavtzak');
+      const btnMiss = document.getElementById('tab-missions');
+
+      if (tab === 'shavtzak') {
+        viewShav.classList.remove('hidden');
+        viewMiss.classList.add('hidden');
+        btnShav.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs';
+        btnMiss.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+      } else {
+        viewMiss.classList.remove('hidden');
+        viewShav.classList.add('hidden');
+        btnMiss.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs';
+        btnShav.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // 8. RENDER ALL
+    // =========================================================================
+    function renderAll() {
+      const days = getDaysArray();
+      document.getElementById('week-start-input').value = state.weekStart;
+      document.getElementById('shavtzak-range-badge').textContent = `${days[0].slashDate} – ${days[6].slashDate} • ${state.soldiers.length} חיילים`;
+      document.getElementById('capture-title').textContent = `שבצ"ק מחלקת רשתות • ${days[0].slashDate} - ${days[6].slashDate}`;
+
+      renderShavtzakTable(days);
+      renderMissionsTab(days);
+    }
+
+    // =========================================================================
+    // 9. TAB 1: SHAVTZAK TABLE + PNG EXPORT
+    // =========================================================================
+    function renderShavtzakTable(days) {
+      const thead = document.getElementById('shavtzak-thead');
+      const tbody = document.getElementById('shavtzak-tbody');
+
+      // Right-to-Left Header: Legend Column + Soldier Name Column + 7 Days
+      thead.innerHTML = `
+        <tr class="bg-slate-100 text-slate-900 border-b-2 border-slate-800">
+          <th class="p-2 border border-slate-400 bg-slate-200 font-extrabold min-w-[115px]">מקרא סטטוסים</th>
+          <th class="p-2 border border-slate-400 bg-slate-800 text-white font-extrabold min-w-[110px]">חייל</th>
+          ${days.map(d => `
+            <th class="p-2 border border-slate-400 bg-slate-100 min-w-[95px]">
+              <div class="font-extrabold text-xs sm:text-sm text-slate-900">${d.dayName}</div>
+              <div class="text-[11px] font-bold text-slate-600">${d.heDate}</div>
+            </th>
+          `).join('')}
+        </tr>
+      `;
+
+      const rowCount = Math.max(state.soldiers.length, LEGEND_ORDER.length);
+      let rowsHtml = '';
+
+      for (let r = 0; r < rowCount; r++) {
+        const legendKey = LEGEND_ORDER[r];
+        const legendSt = legendKey ? STATUS_CONFIG[legendKey] : null;
+        const soldier = state.soldiers[r];
+
+        // Column 1: Color Legend Cell (Matches Photo Layout on the Right)
+        const legendCell = legendSt
+          ? `<td class="p-1.5 border border-slate-400 text-xs font-extrabold" style="background-color: ${legendSt.bg}; color: ${legendSt.text};">${legendSt.label}</td>`
+          : `<td class="p-1.5 border border-slate-400 bg-slate-50"></td>`;
+
+        if (!soldier) {
+          rowsHtml += `<tr>${legendCell}<td colspan="8" class="border border-slate-300 bg-white"></td></tr>`;
+          continue;
+        }
+
+        // Column 2: Soldier Name (Clickable to Edit/Rename/Delete)
+        const nameCell = `
+          <td onclick="openSoldierModal('${soldier.id}')" class="p-1.5 border border-slate-400 bg-slate-50 hover:bg-blue-50 font-extrabold text-slate-900 cursor-pointer transition" title="לחץ לעריכת שם/תפקיד">
+            <span>${soldier.name}</span>
+            ${soldier.role && soldier.role !== 'חייל' ? `<span class="block text-[10px] text-blue-700 font-bold">${soldier.role}</span>` : ''}
+          </td>
+        `;
+
+        // Columns 3..9: 7 Days (White cell by default = present in platoon)
+        const dayCells = days.map(d => {
+          const stKey = soldier.statuses[d.idx] || 'present';
+          const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
+          return `
+            <td onclick="openStatusModal('${soldier.id}', ${d.idx})"
+                class="shavtzak-cell p-1.5 border border-slate-400 cursor-pointer"
+                style="background-color: ${st.bg}; color: ${st.text}; font-weight: ${st.bold ? '800' : '600'};">
+              <div class="text-xs sm:text-[13px]">${soldier.name}</div>
+              ${st.id !== 'present' ? `<div class="text-[9px] opacity-85 leading-tight">${st.shortLabel}</div>` : ''}
+            </td>
+          `;
+        }).join('');
+
+        rowsHtml += `<tr>${legendCell}${nameCell}${dayCells}</tr>`;
+      }
+
+      tbody.innerHTML = rowsHtml;
+    }
+
+    async function exportShavtzakPNG() {
+      const target = document.getElementById('shavtzak-capture-area');
+      const btn = document.getElementById('export-png-btn');
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span>⏳ מייצר תמונה...</span>';
+      btn.disabled = true;
+
+      try {
+        const days = getDaysArray();
+        const canvas = await html2canvas(target, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+        const link = document.createElement('a');
+        const dateTag = days[0].slashDate.replace('/', '-');
+        link.download = `shavtzak_${dateTag}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(`התמונה shavtzak_${dateTag}.png הורדה בהצלחה — מוכנה לשליחה בוואטסאפ!`, 'success');
+      } catch (err) {
+        showToast('שגיאה ביצירת התמונה', 'error');
+      } finally {
+        btn.innerHTML = origHtml;
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // 10. TAB 2: MISSIONS ASSIGNMENT + ACCORDIONS + 5-MIN TAGAV + WHATSAPP
+    // =========================================================================
+    function renderMissionsTab(days) {
+      const curDay = days[state.selectedDayIdx] || days[1];
+      document.getElementById('missions-active-day-label').textContent = `${curDay.dayName} • ${curDay.heDate}`;
+
+      // 1. Render 7 Day Selector Pills
+      document.getElementById('missions-day-pills').innerHTML = days.map(d => {
+        const active = d.idx === state.selectedDayIdx;
+        const presentCount = state.soldiers.filter(s => {
+          const st = STATUS_CONFIG[s.statuses[d.idx] || 'present'];
+          return st && (st.severity === 'ok' || st.severity === 'early');
+        }).length;
+        return `
+          <button onclick="selectMissionDay(${d.idx})" class="py-2 px-1 rounded-xl border text-center transition ${
+            active ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }">
+            <div class="text-xs font-extrabold">${d.shortDay} <span class="font-normal opacity-80">${d.slashDate}</span></div>
+            <div class="text-[10px] mt-0.5 ${active ? 'text-emerald-300 font-bold' : 'text-slate-400'}">${presentCount} נוכחים</div>
+          </button>
+        `;
+      }).join('');
+
+      // 2. Accordion 1: Presence Summary
+      const presentList = [];
+      const absentList = [];
+      state.soldiers.forEach(s => {
+        const stKey = s.statuses[curDay.idx] || 'present';
+        const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
+        if (st.severity === 'ok' || st.severity === 'early') {
+          presentList.push({ soldier: s, status: st });
+        } else {
+          absentList.push({ soldier: s, status: st });
+        }
+      });
+
+      document.getElementById('accordion-presence-title').textContent =
+        `👥 סגל ונוכחות היום (${presentList.length} נוכחים / ${absentList.length} נעדרים)`;
+
+      document.getElementById('present-badges-list').innerHTML = presentList.map(({ soldier, status }) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-50 text-slate-800 border border-slate-200">
+          <span class="w-2 h-2 rounded-full ${status.id === 'present' ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+          <span>${soldier.name}</span>
+          ${status.id !== 'present' ? `<span class="text-[10px] text-slate-500">(${status.shortLabel})</span>` : ''}
+        </span>
+      `).join('');
+
+      document.getElementById('absent-badges-list').innerHTML = absentList.length === 0
+        ? `<span class="text-xs text-slate-400">אין נעדרים היום</span>`
+        : absentList.map(({ soldier, status }) => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold" style="background-color: ${status.bg}; color: ${status.text}; border: 1px solid ${status.border};">
+              <span>${soldier.name}</span>
+              <span class="text-[10px] opacity-90">(${status.shortLabel})</span>
+            </span>
+          `).join('');
+
+      // 3. Accordions 2 & 3: Routine vs Projects
+      const dayAssign = getDayAssignments(curDay.idx);
+      const prevDayAssign = curDay.idx > 0 ? (state.assignments[curDay.idx - 1] || {}) : {};
+
+      const routines = state.missions.filter(m => m.category === 'routine');
+      const projects = state.missions.filter(m => m.category !== 'routine');
+
+      document.getElementById('routine-counter-pill').textContent =
+        `${routines.filter(m => (dayAssign[m.id] || []).length > 0).length}/${routines.length}`;
+      document.getElementById('project-counter-pill').textContent =
+        `${projects.filter(m => (dayAssign[m.id] || []).length > 0).length}/${projects.length}`;
+
+      const renderTaskCard = (mission) => {
+        const assignedIds = dayAssign[mission.id] || [];
+        const yesterdayIds = prevDayAssign[mission.id] || [];
+        const after1330 = isMissionAfter1330(mission);
+
+        const soldierChips = assignedIds.map(sId => {
+          const s = state.soldiers.find(x => x.id === sId);
+          if (!s) return '';
+          const stKey = s.statuses[curDay.idx] || 'present';
+          const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
+          const isConflict = st.severity === 'hard_block' || st.severity === 'block' || st.severity === 'warn' || (after1330 && st.severity === 'early');
+          const didYesterday = mission.category === 'routine' && yesterdayIds.includes(sId);
+
+          return `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold ${
+              isConflict
+                ? 'bg-red-100 text-red-900 border border-red-400'
+                : didYesterday
+                ? 'bg-blue-100 text-blue-900 border border-blue-300'
+                : 'bg-slate-100 text-slate-900 border border-slate-300'
+            }">
+              <span>${s.name}</span>
+              ${isConflict ? `<span class="text-[10px] bg-red-600 text-white px-1 rounded">${st.shortLabel}</span>` : ''}
+              ${!isConflict && didYesterday ? `<span class="text-[10px] bg-blue-600 text-white px-1 rounded">🔄 אתמול</span>` : ''}
+              <button onclick="unassignSoldier('${mission.id}', '${sId}')" class="hover:text-red-600 font-black mr-0.5">×</button>
+            </span>
+          `;
+        }).join('');
+
+        // Inline quick 5-minute Tagav selector right inside each mission card
+        const primaryTime = (mission.tagavs && mission.tagavs[0]) ? mission.tagavs[0].time : '';
+        const tagavSummary = formatMissionTagavBadge(mission);
+
+        return `
+          <div class="py-3.5 first:pt-2 last:pb-1 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-sm text-slate-900">${mission.title}</span>
+                <span class="text-[11px] font-bold text-slate-500">(${assignedIds.length}/${mission.slots || 1})</span>
+                ${tagavSummary ? `<span class="text-[11px] font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-300">${tagavSummary}</span>` : ''}
+              </div>
+
+              <!-- Quick 5-min Tagav Dropdown + Edit + Assign Buttons -->
+              <div class="flex items-center gap-1.5">
+                <select onchange="quickUpdateMissionTime('${mission.id}', this.value)" title='שינוי תג"ב מהיר (קפיצות 5 דקות)' class="px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-blue-500">
+                  <option value="">🕛 תג"ב...</option>
+                  ${generate5MinOptionsHtml(primaryTime)}
+                </select>
+                <button onclick="openTaskModal('${mission.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition">
+                  ערוך
+                </button>
+                <button onclick="openPickerModal('${mission.id}')" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold transition">
+                  + שבץ
+                </button>
+              </div>
+            </div>
+
+            <!-- Assigned Soldiers -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${soldierChips || '<span class="text-xs text-slate-400">טרם שובץ</span>'}
+            </div>
+
+            <!-- Collapsible Instructions -->
+            <details>
+              <summary class="text-[11px] font-semibold text-slate-400 hover:text-blue-600 cursor-pointer inline-flex items-center gap-1 select-none">
+                <span>הנחיות ביצוע</span>
+                <svg class="w-3 h-3 chevron-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </summary>
+              <p class="mt-1.5 p-2.5 rounded-xl bg-slate-50 text-xs text-slate-600 leading-relaxed whitespace-pre-line border border-slate-100">${mission.description}</p>
+            </details>
+          </div>
+        `;
+      };
+
+      document.getElementById('routine-tasks-list').innerHTML = routines.map(renderTaskCard).join('');
+      document.getElementById('project-tasks-list').innerHTML = projects.map(renderTaskCard).join('');
+
+      // 4. Accordion 4: Weekly Fairness Table
+      renderFairnessTable(routines);
+
+      // 5. WhatsApp Output
+      renderWhatsAppText(curDay);
+    }
+
+    function renderFairnessTable(routines) {
+      const table = document.getElementById('fairness-table');
+      table.innerHTML = `
+        <thead>
+          <tr class="bg-slate-100 text-slate-700">
+            <th class="p-2 border border-slate-200 sticky right-0 bg-slate-100">חייל</th>
+            <th class="p-2 border border-slate-200 text-center">סה"כ השבוע</th>
+            ${routines.map(m => `<th class="p-2 border border-slate-200 text-center whitespace-nowrap">${m.title}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${state.soldiers.map(s => {
+            const total = getWeeklyRoutineCount(s.id);
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="p-2 border border-slate-200 font-bold text-slate-900 sticky right-0 bg-white">${s.name}</td>
+                <td class="p-2 border border-slate-200 text-center font-extrabold ${total >= 3 ? 'text-amber-700 bg-amber-50' : 'text-slate-700'}">${total}</td>
+                ${routines.map(m => {
+                  const c = getWeeklyRoutineCount(s.id, m.id);
+                  return `<td class="p-2 border border-slate-200 text-center ${c > 1 ? 'bg-amber-100 font-bold text-amber-900' : c === 1 ? 'text-blue-700 font-bold' : 'text-slate-300'}">${c || '·'}</td>`;
+                }).join('')}
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      `;
+    }
+
+    // =========================================================================
+    // 11. WHATSAPP MESSAGE GENERATOR
+    // =========================================================================
+    function renderWhatsAppText(curDay) {
+      const dayAssign = getDayAssignments(curDay.idx);
+      const lines = [`*משימות רשתות ${curDay.dotDate}*`, ''];
+
+      state.missions.forEach((m, index) => {
+        const assignedIds = dayAssign[m.id] || [];
+        const names = assignedIds.map(id => state.soldiers.find(s => s.id === id)?.name).filter(Boolean);
+        const headerNames = names.length > 0 ? names.join(' + ') : 'טרם שובץ';
+
+        lines.push(`- ${index + 1}. *${headerNames}*`);
+
+        if (m.id === 'm_mappings' && names.length >= 2) {
+          const mid = Math.ceil(names.length / 2);
+          lines.push(m.description);
+          lines.push(`BB01 - ${names.slice(0, mid).join(' + ')}`);
+          lines.push(`BB03 - ${names.slice(mid).join(' + ')}`);
+        } else if (m.id === 'm_overlap_tests' && names.length >= 1) {
+          lines.push(`אחראי חפיפה - ${names[0]}`);
+          if (names[1]) {
+            lines.push('', `א) *${names[1]}*`, `ביצוע מבחן תקנם`);
+          }
+          if (names[2]) {
+            lines.push('', `ב) *${names[2]}*`, `ביצוע מבחן רת"ח`);
+          }
+        } else if (m.tagavs && m.tagavs.length > 1) {
+          lines.push(`${m.title} - ${m.description}`);
+          m.tagavs.forEach(t => {
+            lines.push(`*שעה ${t.time}🕛*${t.note ? ` - ${t.note}` : ''}`);
+          });
+        } else {
+          let tagavStr = '';
+          if (m.tagavs && m.tagavs.length === 1) {
+            const t = m.tagavs[0];
+            tagavStr = `, *${t.note ? t.note + ' בשעה' : 'תג"ב שעה'} ${t.time}🕛*`;
+          } else if (m.customDeadline) {
+            tagavStr = `, *${m.customDeadline}*`;
+          }
+          lines.push(`${m.title} - ${m.description}${tagavStr}`);
+        }
+        lines.push('');
+      });
+
+      const finalMsg = lines.join('\n').trim();
+      document.getElementById('whatsapp-output').value = finalMsg;
+      document.getElementById('wa-chars').textContent = `${finalMsg.length} תווים`;
+    }
+
+    function copyWhatsAppMessage() {
+      const el = document.getElementById('whatsapp-output');
+      el.select();
+      el.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        const btn = document.getElementById('copy-wa-btn');
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<span>✓ הועתק!</span>';
+        showToast('הודעת המשימות הועתקה ללוח!', 'success');
+        setTimeout(() => { btn.innerHTML = orig; }, 2000);
+      } catch (e) {
+        showToast('שגיאה בהעתקה', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 12. SMART AUTO-ASSIGN ALGORITHM
+    // =========================================================================
+    function smartAutoAssign() {
+      const dayIdx = state.selectedDayIdx;
+      const dayAssign = getDayAssignments(dayIdx);
+      const prevAssign = dayIdx > 0 ? (state.assignments[dayIdx - 1] || {}) : {};
+
+      const available = state.soldiers.filter(s => {
+        const st = STATUS_CONFIG[s.statuses[dayIdx] || 'present'];
+        return st && (st.severity === 'ok' || st.severity === 'early');
+      });
+
+      if (available.length === 0) {
+        showToast('אין חיילים נוכחים לשיבוץ ביום זה', 'error');
+        return;
+      }
+
+      const todayLoad = {};
+      state.soldiers.forEach(s => {
+        todayLoad[s.id] = 0;
+        state.missions.forEach(m => {
+          if (m.category !== 'routine' && (dayAssign[m.id] || []).includes(s.id)) {
+            todayLoad[s.id] += 0.5;
+          }
+        });
+      });
+
+      state.missions.filter(m => m.category === 'routine').forEach(m => {
+        const yesterdayIds = prevAssign[m.id] || [];
+        const needed = m.slots || 1;
+        const after1330 = isMissionAfter1330(m);
+        const picked = [];
+
+        for (let i = 0; i < needed; i++) {
+          const candidates = available
+            .filter(s => !picked.includes(s.id))
+            .filter(s => !(after1330 && (s.statuses[dayIdx] || 'present') === 'early_exit'))
+            .map(s => {
+              let penalty = 0;
+              if (yesterdayIds.includes(s.id)) penalty += 100;
+              penalty += getWeeklyRoutineCount(s.id, m.id) * 25;
+              penalty += getWeeklyRoutineCount(s.id) * 10;
+              penalty += todayLoad[s.id] * 40;
+              penalty += Math.random() * 3;
+              return { soldier: s, penalty };
+            })
+            .sort((a, b) => a.penalty - b.penalty);
+
+          if (candidates.length > 0) {
+            picked.push(candidates[0].soldier.id);
+            todayLoad[candidates[0].soldier.id] += 1;
+          }
+        }
+        dayAssign[m.id] = picked;
+      });
+
+      saveState();
+      renderAll();
+      showToast('בוצע שיבוץ אוטומטי חכם תוך התחשבות בנוכחות ובסבב!', 'success');
+    }
+
+    // =========================================================================
+    // 13. 5-MINUTE STEP TIME OPTIONS & TASK MODAL
+    // =========================================================================
+    function generate5MinOptionsHtml(selectedVal = '') {
+      let opts = '';
+      for (let h = 7; h <= 23; h++) {
+        for (let m = 0; m < 60; m += 5) {
+          const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+          opts += `<option value="${t}" ${t === selectedVal ? 'selected' : ''}>${t}</option>`;
+        }
+      }
+      return opts;
+    }
+
+    function quickUpdateMissionTime(missionId, newTime) {
+      const m = state.missions.find(x => x.id === missionId);
+      if (!m) return;
+      if (!newTime) {
+        m.tagavs = [];
+      } else if (m.tagavs && m.tagavs.length > 0) {
+        m.tagavs[0].time = newTime;
+      } else {
+        m.tagavs = [{ time: newTime, note: '' }];
+      }
+      saveState();
+      renderAll();
+      showToast(`תג"ב עודכן לשעה ${newTime || 'ללא'}`, 'success');
+    }
+
+    function openTaskModal(missionId = null) {
+      document.getElementById('tagav-time-select').innerHTML = generate5MinOptionsHtml('10:30');
+      document.getElementById('tagav-note-input').value = '';
+      document.getElementById('task-edit-id').value = missionId || '';
+
+      const titleEl = document.getElementById('task-modal-title');
+      const delBtn = document.getElementById('task-delete-btn');
+
+      if (missionId) {
+        const m = state.missions.find(x => x.id === missionId);
+        titleEl.textContent = `עריכת משימה: ${m.title}`;
+        document.getElementById('task-title-input').value = m.title;
+        document.getElementById('task-category-input').value = m.category;
+        document.getElementById('task-slots-input').value = m.slots || 1;
+        document.getElementById('task-custom-deadline').value = m.customDeadline || '';
+        document.getElementById('task-desc-input').value = m.description;
+        modalTagavDraft = JSON.parse(JSON.stringify(m.tagavs || []));
+        delBtn.classList.remove('hidden');
+      } else {
+        titleEl.textContent = 'הוספת משימה חדשה';
+        document.getElementById('task-title-input').value = '';
+        document.getElementById('task-category-input').value = 'routine';
+        document.getElementById('task-slots-input').value = 1;
+        document.getElementById('task-custom-deadline').value = '';
+        document.getElementById('task-desc-input').value = '';
+        modalTagavDraft = [];
+        delBtn.classList.add('hidden');
+      }
+
+      renderModalTagavChips();
+      openModal('task-modal');
+    }
+
+    function addTagavSlotToForm() {
+      const time = document.getElementById('tagav-time-select').value;
+      const note = document.getElementById('tagav-note-input').value.trim();
+      modalTagavDraft.push({ time, note });
+      document.getElementById('tagav-note-input').value = '';
+      renderModalTagavChips();
+    }
+
+    function removeTagavSlotFromForm(idx) {
+      modalTagavDraft.splice(idx, 1);
+      renderModalTagavChips();
+    }
+
+    function renderModalTagavChips() {
+      const wrap = document.getElementById('modal-tagav-chips');
+      if (modalTagavDraft.length === 0) {
+        wrap.innerHTML = `<span class="text-[11px] text-slate-400">לא הוגדרו שעות תג"ב</span>`;
+        return;
+      }
+      wrap.innerHTML = modalTagavDraft.map((t, i) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold">
+          <span>🕛 ${t.time}${t.note ? ` (${t.note})` : ''}</span>
+          <button type="button" onclick="removeTagavSlotFromForm(${i})" class="text-red-600 font-black hover:text-red-800">×</button>
+        </span>
+      `).join('');
+    }
+
+    function saveTaskForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('task-edit-id').value;
+      const title = document.getElementById('task-title-input').value.trim();
+      const category = document.getElementById('task-category-input').value;
+      const slots = parseInt(document.getElementById('task-slots-input').value, 10) || 1;
+      const customDeadline = document.getElementById('task-custom-deadline').value.trim();
+      const description = document.getElementById('task-desc-input').value.trim();
+
+      if (editId) {
+        const idx = state.missions.findIndex(m => m.id === editId);
+        if (idx !== -1) {
+          state.missions[idx] = {
+            ...state.missions[idx],
+            title,
+            category,
+            slots,
+            tagavs: modalTagavDraft,
+            customDeadline,
+            description
+          };
+        }
+        showToast('המשימה ותג"בים עודכנו', 'success');
+      } else {
+        state.missions.push({
+          id: 'm_' + Date.now(),
+          title,
+          category,
+          slots,
+          tagavs: modalTagavDraft,
+          customDeadline,
+          description
+        });
+        showToast('משימה חדשה נוספה', 'success');
+      }
+      saveState();
+      closeModal('task-modal');
+      renderAll();
+    }
+
+    function deleteTask() {
+      const editId = document.getElementById('task-edit-id').value;
+      if (!editId) return;
+      state.missions = state.missions.filter(m => m.id !== editId);
+      saveState();
+      closeModal('task-modal');
+      renderAll();
+      showToast('המשימה הוסרה', 'info');
+    }
+
+    // =========================================================================
+    // 14. MODALS: STATUS CELL, SOLDIER EDIT/ADD, SOLDIER PICKER
+    // =========================================================================
+    function openStatusModal(soldierId, dayIdx) {
+      const soldier = state.soldiers.find(s => s.id === soldierId);
+      const dayObj = getDaysArray()[dayIdx];
+      activeCellEdit = { soldierId, dayIdx };
+
+      document.getElementById('status-modal-title').textContent = `${soldier.name} — ${dayObj.dayName}`;
+      document.getElementById('status-modal-sub').textContent = `תאריך ${dayObj.heDate}`;
+      const curSt = soldier.statuses[dayIdx] || 'present';
+
+      document.getElementById('status-options-list').innerHTML = Object.values(STATUS_CONFIG).map(st => `
+        <button onclick="applyCellStatus('${st.id}')"
+                class="p-2 rounded-xl border text-right text-xs flex items-center justify-between ${curSt === st.id ? 'ring-2 ring-blue-600' : ''}"
+                style="background-color: ${st.bg}; color: ${st.text}; border-color: ${st.border}; font-weight: 700;">
+          <span>${st.label}</span>
+          ${curSt === st.id ? '<span>✓</span>' : ''}
+        </button>
+      `).join('');
+
+      openModal('status-modal');
+    }
+
+    function applyCellStatus(statusId) {
+      if (!activeCellEdit) return;
+      const soldier = state.soldiers.find(s => s.id === activeCellEdit.soldierId);
+      if (soldier) {
+        soldier.statuses[activeCellEdit.dayIdx] = statusId;
+        saveState();
+        renderAll();
+      }
+      closeModal('status-modal');
+    }
+
+    function openSoldierModal(soldierId = null) {
+      document.getElementById('soldier-edit-id').value = soldierId || '';
+      const titleEl = document.getElementById('soldier-modal-title');
+      const delBtn = document.getElementById('soldier-delete-btn');
+
+      if (soldierId) {
+        const s = state.soldiers.find(x => x.id === soldierId);
+        titleEl.textContent = `עריכת פרטי חייל: ${s.name}`;
+        document.getElementById('soldier-name-input').value = s.name;
+        document.getElementById('soldier-role-input').value = s.role || 'חייל';
+        delBtn.classList.remove('hidden');
+      } else {
+        titleEl.textContent = 'הוספת חייל חדש לסגל';
+        document.getElementById('soldier-name-input').value = '';
+        document.getElementById('soldier-role-input').value = 'חייל';
+        delBtn.classList.add('hidden');
+      }
+      openModal('soldier-modal');
+    }
+
+    function saveSoldierForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('soldier-edit-id').value;
+      const name = document.getElementById('soldier-name-input').value.trim();
+      const role = document.getElementById('soldier-role-input').value;
+      if (!name) return;
+
+      if (editId) {
+        const s = state.soldiers.find(x => x.id === editId);
+        if (s) {
+          s.name = name;
+          s.role = role;
+        }
+        showToast(`פרטי החייל עודכנו (${name})`, 'success');
+      } else {
+        state.soldiers.push({
+          id: 's_' + Date.now(),
+          name,
+          role,
+          statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh']
+        });
+        showToast(`${name} נוסף לשבצ"ק!`, 'success');
+      }
+      saveState();
+      closeModal('soldier-modal');
+      renderAll();
+    }
+
+    function deleteSoldier() {
+      const editId = document.getElementById('soldier-edit-id').value;
+      if (!editId) return;
+      state.soldiers = state.soldiers.filter(s => s.id !== editId);
+      for (let d = 0; d < 7; d++) {
+        if (!state.assignments[d]) continue;
+        Object.keys(state.assignments[d]).forEach(mId => {
+          state.assignments[d][mId] = state.assignments[d][mId].filter(id => id !== editId);
+        });
+      }
+      saveState();
+      closeModal('soldier-modal');
+      renderAll();
+      showToast('החייל הוסר מהסגל', 'info');
+    }
+
+    // Picker Modal with Smart Warnings
+    function openPickerModal(missionId) {
+      activePickerMissionId = missionId;
+      const m = state.missions.find(x => x.id === missionId);
+      document.getElementById('picker-title').textContent = `${m.title} (מומלץ: ${m.slots || 1})`;
+      document.getElementById('picker-search').value = '';
+      hidePickerAlert();
+      renderPickerList();
+      openModal('picker-modal');
+    }
+
+    function closePickerModal() {
+      closeModal('picker-modal');
+      activePickerMissionId = null;
+      renderAll();
+    }
+
+    function hidePickerAlert() {
+      document.getElementById('picker-alert').classList.add('hidden');
+    }
+
+    function renderPickerList() {
+      if (!activePickerMissionId) return;
+      const m = state.missions.find(x => x.id === activePickerMissionId);
+      const dayIdx = state.selectedDayIdx;
+      const assignedIds = getDayAssignments(dayIdx)[m.id] || [];
+      const prevIds = dayIdx > 0 ? ((state.assignments[dayIdx - 1] || {})[m.id] || []) : [];
+      const after1330 = isMissionAfter1330(m);
+      const q = document.getElementById('picker-search').value.trim();
+
+      document.getElementById('picker-count-label').textContent = `משובצים: ${assignedIds.length}/${m.slots || 1}`;
+
+      const sorted = state.soldiers
+        .filter(s => !q || s.name.includes(q))
+        .map(s => {
+          const stKey = s.statuses[dayIdx] || 'present';
+          const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
+          const isAssigned = assignedIds.includes(s.id);
+          const didYesterday = m.category === 'routine' && prevIds.includes(s.id);
+          const tasksToday = getSoldierTasksForDay(s.id, dayIdx).length;
+
+          let order = 20;
+          if (isAssigned) order = 0;
+          else if (st.severity === 'hard_block' || st.severity === 'block' || st.severity === 'warn') order = 80;
+          else if (after1330 && st.severity === 'early') order = 70;
+          else if (didYesterday) order = 50;
+          else order = 10 + tasksToday * 5;
+
+          return { soldier: s, status: st, isAssigned, didYesterday, tasksToday, order };
+        })
+        .sort((a, b) => a.order - b.order);
+
+      document.getElementById('picker-list').innerHTML = sorted.map(item => {
+        const { soldier, status, isAssigned, didYesterday, tasksToday } = item;
+        const isWarn = status.severity !== 'ok' && !(status.severity === 'early' && !after1330);
+        const dotColor = status.severity === 'ok' ? 'bg-emerald-500' : isWarn ? 'bg-red-500' : 'bg-amber-500';
+
+        return `
+          <div onclick="toggleSoldierInMission('${soldier.id}')"
+               class="p-2.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${
+                 isAssigned ? 'bg-blue-50 border-blue-600' : isWarn ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-slate-200 hover:border-blue-400'
+               }">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded flex items-center justify-center text-xs border ${isAssigned ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-300'}">
+                ${isAssigned ? '✓' : ''}
+              </span>
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full ${dotColor}"></span>
+                  <span class="font-extrabold text-xs sm:text-sm text-slate-900">${soldier.name}</span>
+                  ${status.id !== 'present' ? `<span class="text-[10px] px-1.5 rounded font-bold" style="background-color: ${status.bg}; color: ${status.text}; border: 1px solid ${status.border};">${status.shortLabel}</span>` : ''}
+                </div>
+                <div class="text-[10px] text-slate-500">משימות היום: ${tasksToday}</div>
+              </div>
+            </div>
+            <div>
+              ${didYesterday ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">ביצע משימה זו אתמול</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSoldierInMission(soldierId) {
+      if (!activePickerMissionId) return;
+      const m = state.missions.find(x => x.id === activePickerMissionId);
+      const s = state.soldiers.find(x => x.id === soldierId);
+      const dayIdx = state.selectedDayIdx;
+      const dayAssign = getDayAssignments(dayIdx);
+      if (!dayAssign[m.id]) dayAssign[m.id] = [];
+
+      const existingIdx = dayAssign[m.id].indexOf(soldierId);
+      if (existingIdx !== -1) {
+        dayAssign[m.id].splice(existingIdx, 1);
+        hidePickerAlert();
+        saveState();
+        renderPickerList();
+        return;
+      }
+
+      const stKey = s.statuses[dayIdx] || 'present';
+      const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
+      const after1330 = isMissionAfter1330(m);
+      const needsWarning =
+        st.severity === 'hard_block' ||
+        st.severity === 'block' ||
+        st.severity === 'warn' ||
+        (after1330 && st.severity === 'early');
+
+      if (needsWarning) {
+        const dayObj = getDaysArray()[dayIdx];
+        document.getElementById('picker-alert-title').textContent = `⚠️ התראת שיבוץ: ${s.name} (${st.label})`;
+        document.getElementById('picker-alert-desc').textContent =
+          (after1330 && st.severity === 'early')
+            ? `${s.name} ביציאה מוקדמת ביום ${dayObj.dayName}, ומשימה זו מתבצעת אחרי 13:30.`
+            : `${s.name} מסומן בסטטוס "${st.label}" ביום ${dayObj.dayName} (${st.description}).`;
+
+        document.getElementById('picker-override-btn').onclick = () => {
+          dayAssign[m.id].push(soldierId);
+          hidePickerAlert();
+          saveState();
+          renderPickerList();
+          showToast(`${s.name} שובץ באישור מפקד`, 'warn');
+        };
+        document.getElementById('picker-alert').classList.remove('hidden');
+        return;
+      }
+
+      dayAssign[m.id].push(soldierId);
+      hidePickerAlert();
+      saveState();
+      renderPickerList();
+    }
+
+    function unassignSoldier(missionId, soldierId) {
+      const dayAssign = getDayAssignments(state.selectedDayIdx);
+      if (dayAssign[missionId]) {
+        dayAssign[missionId] = dayAssign[missionId].filter(id => id !== soldierId);
+        saveState();
+        renderAll();
+      }
+    }
+
+    function selectMissionDay(idx) {
+      state.selectedDayIdx = idx;
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 15. GENERAL MODAL & TOAST HELPERS
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openResetModal() {
+      openModal('reset-modal');
+    }
+
+    function confirmReset() {
+      closeModal('reset-modal');
+      resetState(true);
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-400',
+        error: 'bg-red-900 text-white border-red-400',
+        warn: 'bg-amber-900 text-white border-amber-400',
+        info: 'bg-slate-900 text-white border-blue-400'
+      };
+      div.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border-r-4 text-xs font-bold transition-opacity ${styles[type] || styles.info}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 250);
+      }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      switchTab(state.activeTab || 'shavtzak');
+    });
+  </script>
+</body>
+</html>

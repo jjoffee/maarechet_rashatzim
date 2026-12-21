@@ -104,20 +104,37 @@
 
       <!-- Compact Control Bar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-            <label for="week-start-input" class="text-xs font-bold text-slate-700">תחילת שבוע (יום א׳):</label>
-            <input type="date" id="week-start-input" onchange="handleWeekStartChange(this.value)" class="text-xs font-extrabold text-slate-900 bg-transparent focus:outline-none cursor-pointer" />
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- RTL Week Navigation Arrows (Right = Previous Week, Left = Next Week) -->
+          <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+            <button onclick="shiftWeek(-7)" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-slate-800 hover:text-blue-700 text-xs font-extrabold border border-slate-200 shadow-2xs transition">
+              → שבוע קודם
+            </button>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 bg-white rounded-lg border border-slate-200">
+              <label for="week-start-input" class="text-[11px] font-bold text-slate-500 hidden sm:inline">יום א׳:</label>
+              <input type="date" id="week-start-input" onchange="handleWeekStartChange(this.value)" class="text-xs font-extrabold text-slate-900 bg-transparent focus:outline-none cursor-pointer" />
+            </div>
+            <button onclick="shiftWeek(7)" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-slate-800 hover:text-blue-700 text-xs font-extrabold border border-slate-200 shadow-2xs transition">
+              שבוע הבא ←
+            </button>
           </div>
-          <span id="shavtzak-range-badge" class="text-xs font-bold text-slate-500">20/12 – 26/12 • 21 חיילים</span>
+
+          <button onclick="jumpToCurrentWeek()" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition">
+            השבוע הנוכחי
+          </button>
+
+          <span id="shavtzak-range-badge" class="text-xs font-bold text-slate-500 px-1">20/12 – 26/12 • 21 חיילים</span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openSoldierModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1.5">
+          <button onclick="openSoldierModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1">
             <span>+ הוסף חייל</span>
           </button>
-          <button onclick="exportShavtzakPNG()" id="export-png-btn" class="px-4 py-2 rounded-xl bg-[#25d366] hover:bg-[#1ebe5d] text-slate-950 text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
-            <span>📸 הורד תמונת שבצ"ק לווטסאפ</span>
+          <button onclick="exportShavtzakPNG()" id="export-png-btn" class="px-3.5 py-2 rounded-xl bg-[#25d366] hover:bg-[#1ebe5d] text-slate-950 text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
+            <span>📸 הורד שבוע נוכחי</span>
+          </button>
+          <button onclick="export4WeeksPNG()" id="export-4weeks-btn" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
+            <span>🖼️ הורד 4 שבועות קדימה (4 תמונות)</span>
           </button>
         </div>
       </div>
@@ -447,7 +464,7 @@
 
   <script>
     // =========================================================================
-    // 1. STATUS CONFIGURATION (EXACT MATCH TO USER REQUIREMENTS & PHOTO)
+    // 1. STATUS CONFIGURATION & COLOR LEGEND
     // =========================================================================
     const STATUS_CONFIG = {
       present: {
@@ -457,53 +474,53 @@
         bg: '#ffffff',
         text: '#0f172a',
         border: '#cbd5e1',
+        severity: 'ok',
         bold: false,
-        severity: 'ok', // fully available
         description: 'נוכח בבסיס וזמין לכל המשימות'
       },
-      shabbat: {
-        id: 'shabbat',
-        label: 'סוגר שבת/חג',
-        shortLabel: 'סוגר שבת/חג',
-        bg: '#7dd3fc',
-        text: '#082f49',
-        border: '#0284c7',
-        bold: false,
-        severity: 'ok',
-        description: 'סוגר שבת/חג וזמין במחלקה'
-      },
-      hafifa_closed: {
-        id: 'hafifa_closed',
-        label: 'חפיפה סגורה',
-        shortLabel: 'חפיפה סגורה',
-        bg: '#86efac',
-        text: '#052e16',
-        border: '#16a34a',
-        bold: true,
-        severity: 'ok',
-        description: 'בחפיפה סגורה — זמין'
-      },
-      tamal: {
-        id: 'tamal',
-        label: 'תמ"ל',
-        shortLabel: 'תמ"ל',
-        bg: '#fde047',
-        text: '#422006',
-        border: '#ca8a04',
-        bold: false,
+      night_shift: {
+        id: 'night_shift',
+        label: 'משמרת לילה',
+        shortLabel: 'משמרת לילה',
+        bg: '#f43f5e',
+        text: '#ffffff',
+        border: '#e11d48',
         severity: 'warn',
-        description: 'בתמ"ל — יש לוודא זמינות'
+        bold: true,
+        description: 'עולה למשמרת לילה'
       },
-      early_exit: {
-        id: 'early_exit',
-        label: 'יציאה מוקדמת',
-        shortLabel: 'יציאה מוקדמת',
-        bg: '#fed7aa',
-        text: '#7c2d12',
-        border: '#ea580c',
+      after_shift: {
+        id: 'after_shift',
+        label: 'אחרי משמרת',
+        shortLabel: 'אחרי משמרת',
+        bg: '#c084fc',
+        text: '#1e1b4b',
+        border: '#a855f7',
+        severity: 'block',
+        bold: true,
+        description: 'חייל במנוחה אחרי משמרת לילה'
+      },
+      gimelim: {
+        id: 'gimelim',
+        label: 'גימלים',
+        shortLabel: 'גימלים',
+        bg: '#ef4444',
+        text: '#ffffff',
+        border: '#dc2626',
+        severity: 'hard_block',
+        bold: true,
+        description: 'חייל בגימלים - אינו בבסיס'
+      },
+      refresh: {
+        id: 'refresh',
+        label: 'יום התרעננות',
+        shortLabel: 'התרעננות',
+        bg: '#4ade80',
+        text: '#052e16',
+        border: '#22c55e',
+        severity: 'block',
         bold: false,
-        severity: 'early',
-        description: 'יוצא מוקדם (אזהרה למשימות אחרי 13:30)'
+        description: 'יום התרעננות מחוץ לבסיס'
       },
       hafnaya: {
         id: 'hafnaya',
@@ -512,64 +529,64 @@
         bg: '#0284c7',
         text: '#ffffff',
         border: '#0369a1',
-        bold: false,
         severity: 'warn',
-        description: 'בהפנייה רפואית — זמינות מוגבלת'
-      },
-      night_shift: {
-        id: 'night_shift',
-        label: 'משמרת לילה',
-        shortLabel: 'משמרת לילה',
-        bg: '#f43f5e',
-        text: '#ffffff',
-        border: '#be123c',
-        bold: true,
-        severity: 'warn',
-        description: 'משובץ למשמרת לילה'
-      },
-      after_shift: {
-        id: 'after_shift',
-        label: 'אחרי משמרת',
-        shortLabel: 'אחרי משמרת',
-        bg: '#c084fc',
-        text: '#2e1065',
-        border: '#7e22ce',
         bold: false,
-        severity: 'block',
-        description: 'מנוחה אחרי משמרת לילה'
+        description: 'נמצא בהפנייה רפואית'
       },
-      refresh: {
-        id: 'refresh',
-        label: 'יום התרעננות',
-        shortLabel: 'יום התרעננות',
-        bg: '#4ade80',
-        text: '#052e16',
-        border: '#15803d',
+      hafifa_closed: {
+        id: 'hafifa_closed',
+        label: 'חפיפה סגורה',
+        shortLabel: 'חפיפה סגורה',
+        bg: '#93c5fd',
+        text: '#1e3a8a',
+        border: '#60a5fa',
+        severity: 'ok',
         bold: false,
-        severity: 'warn',
-        description: 'נמצא ביום התרעננות'
+        description: 'חפיפה סגורה במחלקה'
+      },
+      shabbat: {
+        id: 'shabbat',
+        label: 'סוגר שבת/חג',
+        shortLabel: 'סוגר שבת',
+        bg: '#67e8f9',
+        text: '#083344',
+        border: '#22d3ee',
+        severity: 'ok',
+        bold: false,
+        description: 'סוגר שבת / חג בבסיס'
+      },
+      early_exit: {
+        id: 'early_exit',
+        label: 'יציאה מוקדמת',
+        shortLabel: 'יציאה מוקדמת',
+        bg: '#fed7aa',
+        text: '#7c2d12',
+        border: '#fdba74',
+        severity: 'early',
+        bold: false,
+        description: 'יוצא הביתה מוקדם (לא לשבץ אחרי 13:30)'
       },
       vacation: {
         id: 'vacation',
         label: 'חופש',
         shortLabel: 'חופש',
         bg: '#fb923c',
-        text: '#431407',
-        border: '#c2410c',
-        bold: false,
-        severity: 'warn',
-        description: 'בחופש / רגילה'
-      },
-      gimelim: {
-        id: 'gimelim',
-        label: 'גימלים',
-        shortLabel: 'גימלים',
-        bg: '#ef4444',
         text: '#ffffff',
-        border: '#991b1b',
-        bold: true,
+        border: '#f97316',
         severity: 'hard_block',
-        description: 'בחופשת מחלה (גימלים)'
+        bold: true,
+        description: 'חייל בחופש - אינו בבסיס'
+      },
+      tamal: {
+        id: 'tamal',
+        label: 'תמ"ל',
+        shortLabel: 'תמ"ל',
+        bg: '#fde047',
+        text: '#422006',
+        border: '#eab308',
+        severity: 'warn',
+        bold: true,
+        description: 'תורנות / תמ"ל'
       }
     };
 
@@ -588,34 +605,60 @@
     ];
 
     // =========================================================================
-    // 2. INITIAL 21 SOLDIERS (EXACT NAMES & SCHEDULE FROM PHOTO)
+    // 2. INITIAL 21 SOLDIERS & DEFAULT WEEK SCHEDULE (20.12 - 26.12)
     // =========================================================================
+    const DEFAULT_WEEK_START = '2026-12-20';
+
     const INITIAL_SOLDIERS = [
-      { id: 's1', name: 'שיאן', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's2', name: 'אליאל', role: 'חייל', statuses: ['gimelim', 'gimelim', 'present', 'present', 'night_shift', 'after_shift', 'refresh'] },
-      { id: 's3', name: 'שאול', role: 'רש"צ', statuses: ['night_shift', 'after_shift', 'present', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's4', name: 'נתנאל פ', role: 'חופף', statuses: ['hafifa_closed', 'present', 'present', 'present', 'early_exit', 'refresh', 'refresh'] },
-      { id: 's5', name: 'עידו ל', role: 'חייל', statuses: ['after_shift', 'vacation', 'present', 'night_shift', 'after_shift', 'shabbat', 'shabbat'] },
-      { id: 's6', name: 'דניאל ק', role: 'חייל', statuses: ['after_shift', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's7', name: 'עידו ב', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's8', name: 'ליאב', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'shabbat', 'shabbat'] },
-      { id: 's9', name: 'רועי', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's10', name: 'דניאל י', role: 'אחמ"ש', statuses: ['after_shift', 'present', 'present', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's11', name: 'נועם ר', role: 'חייל', statuses: ['present', 'hafnaya', 'present', 'hafnaya', 'present', 'refresh', 'refresh'] },
-      { id: 's12', name: 'נתנאל ג', role: 'חייל', statuses: ['early_exit', 'present', 'present', 'early_exit', 'present', 'refresh', 'refresh'] },
-      { id: 's13', name: 'נועם ב', role: 'חייל', statuses: ['hafnaya', 'night_shift', 'after_shift', 'present', 'present', 'refresh', 'refresh'] },
-      { id: 's14', name: 'רון ש', role: 'חייל', statuses: ['present', 'vacation', 'present', 'present', 'vacation', 'refresh', 'refresh'] },
-      { id: 's15', name: 'אורי', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'vacation', 'refresh', 'refresh'] },
-      { id: 's16', name: 'תום', role: 'חייל', statuses: ['vacation', 'present', 'night_shift', 'after_shift', 'night_shift', 'shabbat', 'shabbat'] },
-      { id: 's17', name: 'מתן', role: 'חייל', statuses: ['night_shift', 'after_shift', 'present', 'night_shift', 'after_shift', 'refresh', 'refresh'] },
-      { id: 's18', name: 'עמרי', role: 'חייל', statuses: ['present', 'present', 'night_shift', 'after_shift', 'vacation', 'refresh', 'refresh'] },
-      { id: 's19', name: 'גיא', role: 'חייל', statuses: ['present', 'night_shift', 'after_shift', 'vacation', 'vacation', 'refresh', 'refresh'] },
-      { id: 's20', name: 'עידן', role: 'חייל', statuses: ['present', 'present', 'present', 'present', 'present', 'shabbat', 'shabbat'] },
-      { id: 's21', name: 'מיכאל', role: 'חופף', statuses: ['vacation', 'hafifa_closed', 'present', 'present', 'present', 'refresh', 'refresh'] }
+      { id: 's1', name: 'שיאן', role: 'חייל' },
+      { id: 's2', name: 'אליאל', role: 'חייל' },
+      { id: 's3', name: 'שאול', role: 'רש"צ' },
+      { id: 's4', name: 'נתנאל פ', role: 'חופף' },
+      { id: 's5', name: 'עידו ל', role: 'חייל' },
+      { id: 's6', name: 'דניאל ק', role: 'חייל' },
+      { id: 's7', name: 'עידו ב', role: 'חייל' },
+      { id: 's8', name: 'ליאב', role: 'חייל' },
+      { id: 's9', name: 'רועי', role: 'חייל' },
+      { id: 's10', name: 'דניאל י', role: 'אחמ"ש' },
+      { id: 's11', name: 'נועם ר', role: 'חייל' },
+      { id: 's12', name: 'נתנאל ג', role: 'חייל' },
+      { id: 's13', name: 'נועם ב', role: 'חייל' },
+      { id: 's14', name: 'רון ש', role: 'חייל' },
+      { id: 's15', name: 'אורי', role: 'חייל' },
+      { id: 's16', name: 'תום', role: 'חייל' },
+      { id: 's17', name: 'מתן', role: 'חייל' },
+      { id: 's18', name: 'עמרי', role: 'חייל' },
+      { id: 's19', name: 'גיא', role: 'חייל' },
+      { id: 's20', name: 'עידן', role: 'חייל' },
+      { id: 's21', name: 'מיכאל', role: 'חופף' }
     ];
 
+    const INITIAL_WEEK_STATUSES = {
+      s1: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'],
+      s2: ['gimelim', 'gimelim', 'present', 'present', 'night_shift', 'after_shift', 'refresh'],
+      s3: ['night_shift', 'after_shift', 'present', 'present', 'present', 'refresh', 'refresh'],
+      s4: ['hafifa_closed', 'present', 'present', 'present', 'early_exit', 'refresh', 'refresh'],
+      s5: ['after_shift', 'vacation', 'present', 'night_shift', 'after_shift', 'shabbat', 'shabbat'],
+      s6: ['after_shift', 'present', 'present', 'present', 'present', 'refresh', 'refresh'],
+      s7: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'],
+      s8: ['present', 'present', 'present', 'present', 'present', 'shabbat', 'shabbat'],
+      s9: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh'],
+      s10: ['after_shift', 'present', 'present', 'present', 'present', 'refresh', 'refresh'],
+      s11: ['present', 'hafnaya', 'present', 'hafnaya', 'present', 'refresh', 'refresh'],
+      s12: ['early_exit', 'present', 'present', 'early_exit', 'present', 'refresh', 'refresh'],
+      s13: ['hafnaya', 'night_shift', 'after_shift', 'present', 'present', 'refresh', 'refresh'],
+      s14: ['present', 'vacation', 'present', 'present', 'vacation', 'refresh', 'refresh'],
+      s15: ['present', 'present', 'present', 'present', 'vacation', 'refresh', 'refresh'],
+      s16: ['vacation', 'present', 'night_shift', 'after_shift', 'night_shift', 'shabbat', 'shabbat'],
+      s17: ['night_shift', 'after_shift', 'present', 'night_shift', 'after_shift', 'refresh', 'refresh'],
+      s18: ['present', 'present', 'night_shift', 'after_shift', 'vacation', 'refresh', 'refresh'],
+      s19: ['present', 'night_shift', 'after_shift', 'vacation', 'vacation', 'refresh', 'refresh'],
+      s20: ['present', 'present', 'present', 'present', 'present', 'shabbat', 'shabbat'],
+      s21: ['vacation', 'hafifa_closed', 'present', 'present', 'present', 'refresh', 'refresh']
+    };
+
     // =========================================================================
-    // 3. INITIAL MISSIONS WITH STRUCTURED TAGAVS
+    // 3. DEFAULT MISSIONS & DAILY ROUTINES
     // =========================================================================
     const INITIAL_MISSIONS = [
       {
@@ -628,7 +671,7 @@
         description: 'העלאת כלל המתגים האפשריים שלמטה ולאחר מכן צירוף תמונה של הדוח לקבוצה בעת סיומו עם רשימה של כלל השינויים'
       },
       {
-        id: 'm_trunks',
+        id: 'm_arteries',
         title: 'דו"ח עורקים',
         category: 'routine',
         slots: 2,
@@ -642,9 +685,9 @@
         category: 'routine',
         slots: 1,
         tagavs: [
-          { time: '10:00', note: 'רשימת פניות פתוחות, החזרת פניות ובדיקת נפות' },
-          { time: '11:30', note: 'דיווח בNOC עדכונים ותיוג נו"ב אם נפה לא נפתחה' },
-          { time: '14:00', note: 'החזרת שאר הפניות שטופלו/בוצעו' }
+          { time: '10:00', note: 'רשימת פניות פתוחות, החזרת פניות שטופלו ובדיקת נפות' },
+          { time: '11:30', note: 'אם הנפה לא נפתחה בזמן - לרשום בNOC עדכונים עם תיוג נו"ב' },
+          { time: '14:00', note: 'החזרת שאר הפניות שטופלו/בוצעו שעדיין לא הוחזרו' }
         ],
         customDeadline: '',
         description: 'מצרפים תמונה של הSD ורשימה של כלל הפניות הפתוחות, פניות שטופלו/בוצעו להחזיר לNOC לסגירה ולציין בקבוצה מה הוחזר, לשלוח את הפירוט SD בקבוצת NOC עדכונים.'
@@ -664,283 +707,374 @@
         category: 'routine',
         slots: 2,
         tagavs: [],
-        customDeadline: 'סגירה לאחר אישור רש״צ/מ״מ',
-        description: 'פתיחת ערכת מגן 2 לבדיקת כשירות + ווידוא סנכרון מצפינים.\nכולל בדיקת אמצעים.'
+        customDeadline: 'סגירה לאחר אישור רש"צ/מ"מ',
+        description: 'פתיחת ערכת מגן 2 לבדיקת כשירות + ווידוא סנכרון מצפינים. כולל בדיקת אמצעים.'
       },
       {
         id: 'm_magas23',
-        title: 'פתיחת ערכת מג״ס 23',
+        title: 'פתיחת ערכת מג"ס 23',
         category: 'routine',
         slots: 1,
         tagavs: [],
-        customDeadline: 'סגירה לאחר אישור רש״צ/מ״מ',
-        description: 'פתיחת ערכת מג״ס 23 לבדיקת כשירות + ווידוא סנכרון מצפינים.\nכולל בדיקת אמצעים.'
+        customDeadline: 'סגירה לאחר אישור רש"צ/מ"מ',
+        description: 'פתיחת ערכת מג"ס 23 לבדיקת כשירות + ווידוא סנכרון מצפינים. כולל בדיקת אמצעים.'
       },
       {
-        id: 'm_outages',
+        id: 'm_incidents',
         title: 'צוות תקלות מתפרצות',
         category: 'routine',
         slots: 4,
         tagavs: [],
-        customDeadline: 'טיפול ותמיכה בכל נפה שנפתחת',
+        customDeadline: '',
         description: 'יש להוציא דיווח בNOC עדכונים על כל תקלה שעולה וטיפול בה, *טיפול ותמיכה בכל נפה שנפתחת.*'
       },
       {
         id: 'm_mappings',
-        title: 'תיקון קובץ המיפויים (BB01 / BB03)',
+        title: 'תיקון קובץ המיפויים',
         category: 'project',
         slots: 5,
         tagavs: [],
         customDeadline: '',
-        description: 'תיקון קובץ המיפויים, יש מקרא ששאול הכין לשים לב ולתקן בהתאם.'
+        description: 'יש מקרא ששאול הכין לשים לב ולתקן בהתאם.'
       },
       {
         id: 'm_netop',
-        title: 'פרוייקט NeTop',
+        title: 'פרוייקט הNeTop',
         category: 'project',
         slots: 3,
         tagavs: [],
-        customDeadline: 'סטטוס בסוף יום',
+        customDeadline: 'שליחת סטטוס בסוף יום',
         description: 'המשך עבודה על פרוייקט הNeTop, *במידה וישנם פערים לעדכן ושליחת סטטוס על התקדמות הפרוייקט בקבוצה בסוף יום.*'
       },
       {
         id: 'm_splunk',
-        title: 'פרוייקט Splunk',
+        title: 'פרוייקט הSplunk',
         category: 'project',
         slots: 2,
         tagavs: [],
-        customDeadline: 'סטטוס בסוף יום',
+        customDeadline: 'שליחת סטטוס בסוף יום',
         description: 'המשך עבודה על פרוייקט הSplunk, *שליחת סטטוס על התקדמות הפרוייקט בקבוצה בסוף יום.*'
       },
       {
         id: 'm_tx1',
-        title: 'פרוייקט TX1',
+        title: 'פרוייקט הTX1',
         category: 'project',
         slots: 3,
         tagavs: [],
-        customDeadline: 'סטטוס בסוף יום',
+        customDeadline: 'שליחת סטטוס בסוף יום',
         description: 'המשך עבודה על פרוייקט הTX1, *שליחת סטטוס על התקדמות הפרוייקט בקבוצה בסוף יום.*'
       },
       {
         id: 'm_overlap_tests',
-        title: 'חפיפה ומבחנים (תקנם / רת"ח)',
+        title: 'חפיפה ומבחני הסמכה',
         category: 'project',
         slots: 3,
         tagavs: [],
         customDeadline: '',
-        description: 'אחראי חפיפה וביצוע מבחני הסמכה (תקנם / רת"ח)'
+        description: 'חפיפה ומבחני תקנם / רת"ח.'
       }
     ];
- 
-    // Pre-populated Sunday (day 0) & Monday (day 1) so rotation warning works immediately
-    const INITIAL_ASSIGNMENTS = {
+
+    const INITIAL_DAY_ASSIGNMENTS = {
       0: {
-        'm_switches': ['s7'],
-        'm_trunks': ['s9', 's18'],
-        'm_sd_scan': ['s8'],
-        'm_laptops': ['s20'], // עידן did laptops on Sunday -> flagged on Monday!
-        'm_magen2': ['s14', 's15'],
-        'm_magas23': ['s21'],
-        'm_outages': ['s1', 's11', 's19']
+        m_laptops: ['s20'],
+        m_switches: ['s9'],
+        m_arteries: ['s6', 's8'],
+        m_sd_scan: ['s18'],
+        m_magen2: ['s17', 's19'],
+        m_magas23: ['s15'],
+        m_incidents: ['s1', 's5', 's7', 's14']
       },
       1: {
-        'm_switches': ['s4'],
-        'm_trunks': ['s17', 's18'],
-        'm_sd_scan': ['s6'],
-        'm_laptops': ['s13'],
-        'm_mappings': ['s9', 's20', 's18', 's13', 's19'],
-        'm_magen2': ['s20', 's18'],
-        'm_magas23': ['s19'],
-        'm_netop': ['s3', 's14', 's20'],
-        'm_splunk': ['s9', 's4'],
-        'm_tx1': ['s8', 's6', 's19'],
-        'm_outages': ['s15', 's9', 's18', 's10'],
-        'm_overlap_tests': ['s10', 's21', 's4']
+        m_switches: ['s4'],
+        m_arteries: ['s17', 's18'],
+        m_sd_scan: ['s6'],
+        m_laptops: ['s13'],
+        m_mappings: ['s9', 's20', 's18', 's13', 's19'],
+        m_magen2: ['s20', 's18'],
+        m_magas23: ['s19'],
+        m_netop: ['s3', 's14', 's20'],
+        m_splunk: ['s9', 's4'],
+        m_tx1: ['s8', 's6', 's19'],
+        m_incidents: ['s15', 's9', 's18', 's10'],
+        m_overlap_tests: ['s10', 's21', 's4']
       }
     };
 
     // =========================================================================
-    // 4. APPLICATION STATE & STORAGE
+    // 4. APPLICATION STATE & LOCALSTORAGE PERSISTENCE
     // =========================================================================
-    const STORAGE_KEY = 'shavtzak_reshatot_v3';
-
+    const STORAGE_KEY = 'shavtzak_networks_v4';
     let state = {
-      activeTab: 'shavtzak', // 'shavtzak' | 'missions'
-      weekStart: '2026-12-20',
-      selectedDayIdx: 1, // Default: יום שני דצמ׳-21
+      activeTab: 'shavtzak',
+      weekStart: DEFAULT_WEEK_START,
+      selectedDayIdx: 1,
       soldiers: [],
+      schedulesByWeek: {},
       missions: [],
-      assignments: {} // keyed by dayIdx 0..6
+      assignmentsByWeek: {}
     };
 
     let activeCellEdit = null;
     let activePickerMissionId = null;
     let modalTagavDraft = [];
 
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Storage save failed', e);
+      }
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          state = { ...state, ...JSON.parse(raw) };
-        } else {
-          resetState(false);
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.soldiers) && Array.isArray(parsed.missions)) {
+            state = {
+              activeTab: parsed.activeTab || 'shavtzak',
+              weekStart: snapToSunday(parsed.weekStart || DEFAULT_WEEK_START),
+              selectedDayIdx: typeof parsed.selectedDayIdx === 'number' ? parsed.selectedDayIdx : 1,
+              soldiers: parsed.soldiers,
+              schedulesByWeek: parsed.schedulesByWeek || {},
+              missions: parsed.missions,
+              assignmentsByWeek: parsed.assignmentsByWeek || {}
+            };
+            return;
+          }
         }
       } catch (e) {
-        resetState(false);
+        console.warn('Storage load failed', e);
       }
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      resetState(false);
     }
 
     function resetState(notify = true) {
-      state.activeTab = 'shavtzak';
-      state.weekStart = '2026-12-20';
-      state.selectedDayIdx = 1;
-      state.soldiers = JSON.parse(JSON.stringify(INITIAL_SOLDIERS));
-      state.missions = JSON.parse(JSON.stringify(INITIAL_MISSIONS));
-      state.assignments = JSON.parse(JSON.stringify(INITIAL_ASSIGNMENTS));
+      state = {
+        activeTab: 'shavtzak',
+        weekStart: DEFAULT_WEEK_START,
+        selectedDayIdx: 1,
+        soldiers: JSON.parse(JSON.stringify(INITIAL_SOLDIERS)),
+        schedulesByWeek: {
+          [DEFAULT_WEEK_START]: JSON.parse(JSON.stringify(INITIAL_WEEK_STATUSES))
+        },
+        missions: JSON.parse(JSON.stringify(INITIAL_MISSIONS)),
+        assignmentsByWeek: {
+          [DEFAULT_WEEK_START]: JSON.parse(JSON.stringify(INITIAL_DAY_ASSIGNMENTS))
+        }
+      };
       saveState();
-      renderAll();
-      if (notify) showToast('הנתונים אופסו לברירת המחדל', 'info');
+      if (notify) {
+        renderAll();
+        showToast('הנתונים אופסו לברירת המחדל', 'info');
+      }
     }
 
     // =========================================================================
-    // 5. DATE CALCULATIONS (7 DAYS FROM SELECTED START DATE)
+    // 5. DATE HELPERS (ALWAYS SUNDAY-ALIGNED) & WEEK NAVIGATION
     // =========================================================================
-    function getDaysArray() {
-      const [y, m, d] = (state.weekStart || '2026-12-20').split('-').map(Number);
-      const start = new Date(y, m - 1, d);
-      const fullNames = ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'יום שבת'];
-      const shortNames = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
-      const heMonths = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
+    const HE_DAY_NAMES = ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'יום שבת'];
+    const HE_SHORT_DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+    const HE_MONTH_NAMES = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
 
+    function snapToSunday(isoStr) {
+      const parts = (isoStr || DEFAULT_WEEK_START).split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return DEFAULT_WEEK_START;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const dayOfWeek = d.getDay(); // 0 = Sunday
+      d.setDate(d.getDate() - dayOfWeek);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getDaysArray(weekStartIso = state.weekStart) {
+      const cleanStart = snapToSunday(weekStartIso);
+      const [y, m, d] = cleanStart.split('-').map(Number);
       const arr = [];
       for (let i = 0; i < 7; i++) {
-        const cur = new Date(start);
-        cur.setDate(start.getDate() + i);
-        const dayNum = cur.getDate();
-        const monthNum = cur.getMonth() + 1;
+        const dt = new Date(y, m - 1, d + i);
+        const dayNum = dt.getDate();
+        const monthIdx = dt.getMonth();
         arr.push({
           idx: i,
-          dayName: fullNames[i],
-          shortDay: shortNames[i],
-          heDate: `${heMonths[cur.getMonth()]}-${dayNum}`,
-          slashDate: `${dayNum}/${monthNum}`,
-          dotDate: `${dayNum}.${monthNum}`
+          dayName: HE_DAY_NAMES[i],
+          shortDay: HE_SHORT_DAYS[i],
+          heDate: `${HE_MONTH_NAMES[monthIdx]}-${dayNum}`,
+          dotDate: `${dayNum}.${monthIdx + 1}`,
+          slashDate: `${dayNum}/${monthIdx + 1}`
         });
       }
       return arr;
     }
 
-    function handleWeekStartChange(val) {
-      if (!val) return;
-      state.weekStart = val;
+    function handleWeekStartChange(newVal) {
+      if (!newVal) return;
+      state.weekStart = snapToSunday(newVal);
       saveState();
       renderAll();
     }
 
+    function shiftWeek(deltaDays) {
+      const cleanStart = snapToSunday(state.weekStart);
+      const [y, m, d] = cleanStart.split('-').map(Number);
+      const next = new Date(y, m - 1, d + deltaDays);
+      const yyyy = next.getFullYear();
+      const mm = String(next.getMonth() + 1).padStart(2, '0');
+      const dd = String(next.getDate()).padStart(2, '0');
+      state.weekStart = `${yyyy}-${mm}-${dd}`;
+      saveState();
+      renderAll();
+    }
+
+    function jumpToCurrentWeek() {
+      state.weekStart = DEFAULT_WEEK_START;
+      saveState();
+      renderAll();
+      showToast('חזרת לשבוע הנוכחי (20/12 – 26/12)', 'info');
+    }
+
     // =========================================================================
-    // 6. HELPERS: AVAILABILITY, AFTERNOON CHECK & ROTATION
+    // 6. PER-WEEK SCHEDULE & ASSIGNMENT ACCESSORS
     // =========================================================================
+    function getSoldierStatusesForWeek(soldierId, weekStartIso = state.weekStart) {
+      const wkKey = snapToSunday(weekStartIso);
+      if (!state.schedulesByWeek[wkKey]) {
+        state.schedulesByWeek[wkKey] = {};
+      }
+      if (!state.schedulesByWeek[wkKey][soldierId]) {
+        // Default: Sunday-Thursday present (white), Friday-Saturday refresh
+        state.schedulesByWeek[wkKey][soldierId] = [
+          'present',
+          'present',
+          'present',
+          'present',
+          'present',
+          'refresh',
+          'refresh'
+        ];
+      }
+      return state.schedulesByWeek[wkKey][soldierId];
+    }
+
+    function getWeekAssignments(weekStartIso = state.weekStart) {
+      const wkKey = snapToSunday(weekStartIso);
+      if (!state.assignmentsByWeek[wkKey]) {
+        state.assignmentsByWeek[wkKey] = {};
+      }
+      return state.assignmentsByWeek[wkKey];
+    }
+
+    function getDayAssignments(dayIdx, weekStartIso = state.weekStart) {
+      const wk = getWeekAssignments(weekStartIso);
+      if (!wk[dayIdx]) {
+        wk[dayIdx] = {};
+      }
+      return wk[dayIdx];
+    }
+
     function isMissionAfter1330(mission) {
       if (mission.tagavs && mission.tagavs.length > 0) {
         return mission.tagavs.some(t => {
-          const [hh, mm] = t.time.split(':').map(Number);
+          const [hh, mm] = (t.time || '00:00').split(':').map(Number);
           return hh > 13 || (hh === 13 && mm >= 30);
         });
       }
       return false;
     }
 
-    function getDayAssignments(dayIdx) {
-      if (!state.assignments[dayIdx]) state.assignments[dayIdx] = {};
-      return state.assignments[dayIdx];
-    }
-
-    function getSoldierTasksForDay(soldierId, dayIdx) {
-      const dayAssign = getDayAssignments(dayIdx);
-      return state.missions.filter(m => (dayAssign[m.id] || []).includes(soldierId));
+    function formatMissionTagavBadge(mission) {
+      if (mission.tagavs && mission.tagavs.length > 0) {
+        if (mission.tagavs.length === 1) {
+          const t = mission.tagavs[0];
+          return `🕛 ${t.time}${t.note ? ` (${t.note})` : ''}`;
+        }
+        return `🕛 ${mission.tagavs.map(t => t.time).join(' / ')}`;
+      }
+      if (mission.customDeadline) {
+        return `📌 ${mission.customDeadline}`;
+      }
+      return '';
     }
 
     function getWeeklyRoutineCount(soldierId, missionId = null) {
+      const wk = getWeekAssignments();
       let count = 0;
       for (let d = 0; d < 7; d++) {
-        const dayAssign = state.assignments[d] || {};
-        for (const m of state.missions) {
-          if (m.category !== 'routine') continue;
-          if (missionId && m.id !== missionId) continue;
-          if ((dayAssign[m.id] || []).includes(soldierId)) count++;
-        }
+        const dayObj = wk[d] || {};
+        state.missions
+          .filter(m => m.category === 'routine' && (!missionId || m.id === missionId))
+          .forEach(m => {
+            if ((dayObj[m.id] || []).includes(soldierId)) count++;
+          });
       }
       return count;
     }
 
-    function formatMissionTagavBadge(mission) {
-      const parts = [];
-      if (mission.tagavs && mission.tagavs.length > 0) {
-        parts.push(mission.tagavs.map(t => t.time).join(' | ') + '🕛');
-      }
-      if (mission.customDeadline) {
-        parts.push(mission.customDeadline);
-      }
-      return parts.join(' • ');
+    function getSoldierTasksForDay(soldierId, dayIdx) {
+      const dayObj = getDayAssignments(dayIdx);
+      return state.missions.filter(m => (dayObj[m.id] || []).includes(soldierId));
     }
 
     // =========================================================================
-    // 7. TAB NAVIGATION
+    // 7. TAB NAVIGATION & MASTER RENDER
     // =========================================================================
-    function switchTab(tab) {
-      state.activeTab = tab;
+    function switchTab(tabName) {
+      state.activeTab = tabName;
       saveState();
 
-      const viewShav = document.getElementById('view-shavtzak');
-      const viewMiss = document.getElementById('view-missions');
-      const btnShav = document.getElementById('tab-shavtzak');
-      const btnMiss = document.getElementById('tab-missions');
+      const tabShavtzak = document.getElementById('tab-shavtzak');
+      const tabMissions = document.getElementById('tab-missions');
+      const viewShavtzak = document.getElementById('view-shavtzak');
+      const viewMissions = document.getElementById('view-missions');
 
-      if (tab === 'shavtzak') {
-        viewShav.classList.remove('hidden');
-        viewMiss.classList.add('hidden');
-        btnShav.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs';
-        btnMiss.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+      if (tabName === 'shavtzak') {
+        tabShavtzak.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs';
+        tabMissions.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+        viewShavtzak.classList.remove('hidden');
+        viewMissions.classList.add('hidden');
       } else {
-        viewMiss.classList.remove('hidden');
-        viewShav.classList.add('hidden');
-        btnMiss.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs';
-        btnShav.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+        tabMissions.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow-xs';
+        tabShavtzak.className = 'px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+        viewMissions.classList.remove('hidden');
+        viewShavtzak.classList.add('hidden');
       }
+
       renderAll();
     }
 
-    // =========================================================================
-    // 8. RENDER ALL
-    // =========================================================================
     function renderAll() {
-      const days = getDaysArray();
-      document.getElementById('week-start-input').value = state.weekStart;
-      document.getElementById('shavtzak-range-badge').textContent = `${days[0].slashDate} – ${days[6].slashDate} • ${state.soldiers.length} חיילים`;
-      document.getElementById('capture-title').textContent = `שבצ"ק מחלקת רשתות • ${days[0].slashDate} - ${days[6].slashDate}`;
+      const days = getDaysArray(state.weekStart);
+
+      const dateInput = document.getElementById('week-start-input');
+      if (dateInput) dateInput.value = snapToSunday(state.weekStart);
+
+      const rangeText = `${days[0].slashDate} – ${days[6].slashDate}`;
+      const badgeEl = document.getElementById('shavtzak-range-badge');
+      if (badgeEl) badgeEl.textContent = `${rangeText} • ${state.soldiers.length} חיילים`;
+
+      const captureTitleEl = document.getElementById('capture-title');
+      if (captureTitleEl) captureTitleEl.textContent = `שבצ"ק מחלקת רשתות • ${days[0].slashDate} - ${days[6].slashDate}`;
 
       renderShavtzakTable(days);
       renderMissionsTab(days);
     }
 
     // =========================================================================
-    // 9. TAB 1: SHAVTZAK TABLE + PNG EXPORT
+    // 9. TAB 1: SHAVTZAK TABLE + SINGLE & 4-WEEK BATCH PNG EXPORT
     // =========================================================================
     function renderShavtzakTable(days) {
       const thead = document.getElementById('shavtzak-thead');
       const tbody = document.getElementById('shavtzak-tbody');
 
-      // Right-to-Left Header: Legend Column + Soldier Name Column + 7 Days
+      // Right-to-Left Header: Legend Column + Sticky Soldier Name Column + 7 Days
       thead.innerHTML = `
         <tr class="bg-slate-100 text-slate-900 border-b-2 border-slate-800">
           <th class="p-2 border border-slate-400 bg-slate-200 font-extrabold min-w-[115px]">מקרא סטטוסים</th>
-          <th class="p-2 border border-slate-400 bg-slate-800 text-white font-extrabold min-w-[110px]">חייל</th>
+          <th class="p-2 border border-slate-400 bg-slate-800 text-white font-extrabold min-w-[110px] sticky right-0 z-10">חייל</th>
           ${days.map(d => `
             <th class="p-2 border border-slate-400 bg-slate-100 min-w-[95px]">
               <div class="font-extrabold text-xs sm:text-sm text-slate-900">${d.dayName}</div>
@@ -958,7 +1092,7 @@
         const legendSt = legendKey ? STATUS_CONFIG[legendKey] : null;
         const soldier = state.soldiers[r];
 
-        // Column 1: Color Legend Cell (Matches Photo Layout on the Right)
+        // Column 1: Color Legend Cell
         const legendCell = legendSt
           ? `<td class="p-1.5 border border-slate-400 text-xs font-extrabold" style="background-color: ${legendSt.bg}; color: ${legendSt.text};">${legendSt.label}</td>`
           : `<td class="p-1.5 border border-slate-400 bg-slate-50"></td>`;
@@ -968,17 +1102,18 @@
           continue;
         }
 
-        // Column 2: Soldier Name (Clickable to Edit/Rename/Delete)
+        // Column 2: Sticky Soldier Name (Clickable to Edit/Rename/Delete)
         const nameCell = `
-          <td onclick="openSoldierModal('${soldier.id}')" class="p-1.5 border border-slate-400 bg-slate-50 hover:bg-blue-50 font-extrabold text-slate-900 cursor-pointer transition" title="לחץ לעריכת שם/תפקיד">
+          <td onclick="openSoldierModal('${soldier.id}')" class="p-1.5 border border-slate-400 bg-slate-50 hover:bg-blue-50 font-extrabold text-slate-900 cursor-pointer transition sticky right-0 z-10" title="לחץ לעריכת שם/תפקיד">
             <span>${soldier.name}</span>
             ${soldier.role && soldier.role !== 'חייל' ? `<span class="block text-[10px] text-blue-700 font-bold">${soldier.role}</span>` : ''}
           </td>
         `;
 
         // Columns 3..9: 7 Days (White cell by default = present in platoon)
+        const soldierStatuses = getSoldierStatusesForWeek(soldier.id, state.weekStart);
         const dayCells = days.map(d => {
-          const stKey = soldier.statuses[d.idx] || 'present';
+          const stKey = soldierStatuses[d.idx] || 'present';
           const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
           return `
             <td onclick="openStatusModal('${soldier.id}', ${d.idx})"
@@ -996,29 +1131,76 @@
       tbody.innerHTML = rowsHtml;
     }
 
-    async function exportShavtzakPNG() {
+    async function captureCurrentWeekToDownload() {
       const target = document.getElementById('shavtzak-capture-area');
+      const days = getDaysArray(state.weekStart);
+      const canvas = await html2canvas(target, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        useCORS: true
+      });
+      const link = document.createElement('a');
+      const dateTag = days[0].slashDate.replace('/', '-');
+      const fileName = `shavtzak_${dateTag}.png`;
+      link.download = fileName;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return fileName;
+    }
+
+    async function exportShavtzakPNG() {
       const btn = document.getElementById('export-png-btn');
       const origHtml = btn.innerHTML;
       btn.innerHTML = '<span>⏳ מייצר תמונה...</span>';
       btn.disabled = true;
 
       try {
-        const days = getDaysArray();
-        const canvas = await html2canvas(target, {
-          scale: 2,
-          backgroundColor: '#ffffff',
-          useCORS: true
-        });
-        const link = document.createElement('a');
-        const dateTag = days[0].slashDate.replace('/', '-');
-        link.download = `shavtzak_${dateTag}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast(`התמונה shavtzak_${dateTag}.png הורדה בהצלחה — מוכנה לשליחה בוואטסאפ!`, 'success');
+        const fileName = await captureCurrentWeekToDownload();
+        showToast(`התמונה ${fileName} הורדה בהצלחה — מוכנה לשליחה בוואטסאפ!`, 'success');
       } catch (err) {
         showToast('שגיאה ביצירת התמונה', 'error');
       } finally {
+        btn.innerHTML = origHtml;
+        btn.disabled = false;
+      }
+    }
+
+    // Batch download 4 consecutive weeks as 4 separate PNG files (no ZIP)
+    async function export4WeeksPNG() {
+      const btn = document.getElementById('export-4weeks-btn');
+      const origHtml = btn.innerHTML;
+      const savedWeekStart = state.weekStart;
+      btn.disabled = true;
+
+      try {
+        const [y, m, d] = snapToSunday(savedWeekStart).split('-').map(Number);
+
+        for (let w = 0; w < 4; w++) {
+          btn.innerHTML = `<span>⏳ מוריד תמונה ${w + 1} מתוך 4...</span>`;
+          const targetDate = new Date(y, m - 1, d + w * 7);
+          const yyyy = targetDate.getFullYear();
+          const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+          const dd = String(targetDate.getDate()).padStart(2, '0');
+
+          state.weekStart = `${yyyy}-${mm}-${dd}`;
+          renderAll();
+
+          // Wait briefly for DOM paint before capturing
+          await new Promise(r => setTimeout(r, 180));
+          await captureCurrentWeekToDownload();
+
+          // Short pause between downloads so browser allows all 4 files
+          await new Promise(r => setTimeout(r, 450));
+        }
+
+        showToast('4 תמונות השבצ"ק לחודש קדימה הורדו בהצלחה!', 'success');
+      } catch (err) {
+        showToast('שגיאה בהורדת 4 התמונות (ודא שהדפדפן מאפשר הורדות מרובות)', 'error');
+      } finally {
+        state.weekStart = savedWeekStart;
+        renderAll();
         btn.innerHTML = origHtml;
         btn.disabled = false;
       }
@@ -1035,7 +1217,8 @@
       document.getElementById('missions-day-pills').innerHTML = days.map(d => {
         const active = d.idx === state.selectedDayIdx;
         const presentCount = state.soldiers.filter(s => {
-          const st = STATUS_CONFIG[s.statuses[d.idx] || 'present'];
+          const stKey = getSoldierStatusesForWeek(s.id)[d.idx] || 'present';
+          const st = STATUS_CONFIG[stKey];
           return st && (st.severity === 'ok' || st.severity === 'early');
         }).length;
         return `
@@ -1052,7 +1235,7 @@
       const presentList = [];
       const absentList = [];
       state.soldiers.forEach(s => {
-        const stKey = s.statuses[curDay.idx] || 'present';
+        const stKey = getSoldierStatusesForWeek(s.id)[curDay.idx] || 'present';
         const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
         if (st.severity === 'ok' || st.severity === 'early') {
           presentList.push({ soldier: s, status: st });
@@ -1082,8 +1265,9 @@
           `).join('');
 
       // 3. Accordions 2 & 3: Routine vs Projects
+      const weekAssign = getWeekAssignments();
       const dayAssign = getDayAssignments(curDay.idx);
-      const prevDayAssign = curDay.idx > 0 ? (state.assignments[curDay.idx - 1] || {}) : {};
+      const prevDayAssign = curDay.idx > 0 ? (weekAssign[curDay.idx - 1] || {}) : {};
 
       const routines = state.missions.filter(m => m.category === 'routine');
       const projects = state.missions.filter(m => m.category !== 'routine');
@@ -1101,7 +1285,7 @@
         const soldierChips = assignedIds.map(sId => {
           const s = state.soldiers.find(x => x.id === sId);
           if (!s) return '';
-          const stKey = s.statuses[curDay.idx] || 'present';
+          const stKey = getSoldierStatusesForWeek(s.id)[curDay.idx] || 'present';
           const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
           const isConflict = st.severity === 'hard_block' || st.severity === 'block' || st.severity === 'warn' || (after1330 && st.severity === 'early');
           const didYesterday = mission.category === 'routine' && yesterdayIds.includes(sId);
@@ -1276,11 +1460,12 @@
     // =========================================================================
     function smartAutoAssign() {
       const dayIdx = state.selectedDayIdx;
+      const weekAssign = getWeekAssignments();
       const dayAssign = getDayAssignments(dayIdx);
-      const prevAssign = dayIdx > 0 ? (state.assignments[dayIdx - 1] || {}) : {};
+      const prevAssign = dayIdx > 0 ? (weekAssign[dayIdx - 1] || {}) : {};
 
       const available = state.soldiers.filter(s => {
-        const st = STATUS_CONFIG[s.statuses[dayIdx] || 'present'];
+        const st = STATUS_CONFIG[getSoldierStatusesForWeek(s.id)[dayIdx] || 'present'];
         return st && (st.severity === 'ok' || st.severity === 'early');
       });
 
@@ -1308,7 +1493,7 @@
         for (let i = 0; i < needed; i++) {
           const candidates = available
             .filter(s => !picked.includes(s.id))
-            .filter(s => !(after1330 && (s.statuses[dayIdx] || 'present') === 'early_exit'))
+            .filter(s => !(after1330 && (getSoldierStatusesForWeek(s.id)[dayIdx] || 'present') === 'early_exit'))
             .map(s => {
               let penalty = 0;
               if (yesterdayIds.includes(s.id)) penalty += 100;
@@ -1482,7 +1667,7 @@
 
       document.getElementById('status-modal-title').textContent = `${soldier.name} — ${dayObj.dayName}`;
       document.getElementById('status-modal-sub').textContent = `תאריך ${dayObj.heDate}`;
-      const curSt = soldier.statuses[dayIdx] || 'present';
+      const curSt = getSoldierStatusesForWeek(soldier.id)[dayIdx] || 'present';
 
       document.getElementById('status-options-list').innerHTML = Object.values(STATUS_CONFIG).map(st => `
         <button onclick="applyCellStatus('${st.id}')"
@@ -1498,12 +1683,10 @@
 
     function applyCellStatus(statusId) {
       if (!activeCellEdit) return;
-      const soldier = state.soldiers.find(s => s.id === activeCellEdit.soldierId);
-      if (soldier) {
-        soldier.statuses[activeCellEdit.dayIdx] = statusId;
-        saveState();
-        renderAll();
-      }
+      const statuses = getSoldierStatusesForWeek(activeCellEdit.soldierId);
+      statuses[activeCellEdit.dayIdx] = statusId;
+      saveState();
+      renderAll();
       closeModal('status-modal');
     }
 
@@ -1542,12 +1725,13 @@
         }
         showToast(`פרטי החייל עודכנו (${name})`, 'success');
       } else {
+        const newId = 's_' + Date.now();
         state.soldiers.push({
-          id: 's_' + Date.now(),
+          id: newId,
           name,
-          role,
-          statuses: ['present', 'present', 'present', 'present', 'present', 'refresh', 'refresh']
+          role
         });
+        getSoldierStatusesForWeek(newId);
         showToast(`${name} נוסף לשבצ"ק!`, 'success');
       }
       saveState();
@@ -1559,12 +1743,17 @@
       const editId = document.getElementById('soldier-edit-id').value;
       if (!editId) return;
       state.soldiers = state.soldiers.filter(s => s.id !== editId);
-      for (let d = 0; d < 7; d++) {
-        if (!state.assignments[d]) continue;
-        Object.keys(state.assignments[d]).forEach(mId => {
-          state.assignments[d][mId] = state.assignments[d][mId].filter(id => id !== editId);
-        });
-      }
+      Object.values(state.schedulesByWeek).forEach(wk => {
+        delete wk[editId];
+      });
+      Object.values(state.assignmentsByWeek).forEach(wk => {
+        for (let d = 0; d < 7; d++) {
+          if (!wk[d]) continue;
+          Object.keys(wk[d]).forEach(mId => {
+            wk[d][mId] = wk[d][mId].filter(id => id !== editId);
+          });
+        }
+      });
       saveState();
       closeModal('soldier-modal');
       renderAll();
@@ -1596,8 +1785,9 @@
       if (!activePickerMissionId) return;
       const m = state.missions.find(x => x.id === activePickerMissionId);
       const dayIdx = state.selectedDayIdx;
+      const weekAssign = getWeekAssignments();
       const assignedIds = getDayAssignments(dayIdx)[m.id] || [];
-      const prevIds = dayIdx > 0 ? ((state.assignments[dayIdx - 1] || {})[m.id] || []) : [];
+      const prevIds = dayIdx > 0 ? ((weekAssign[dayIdx - 1] || {})[m.id] || []) : [];
       const after1330 = isMissionAfter1330(m);
       const q = document.getElementById('picker-search').value.trim();
 
@@ -1606,7 +1796,7 @@
       const sorted = state.soldiers
         .filter(s => !q || s.name.includes(q))
         .map(s => {
-          const stKey = s.statuses[dayIdx] || 'present';
+          const stKey = getSoldierStatusesForWeek(s.id)[dayIdx] || 'present';
           const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
           const isAssigned = assignedIds.includes(s.id);
           const didYesterday = m.category === 'routine' && prevIds.includes(s.id);
@@ -1671,7 +1861,7 @@
         return;
       }
 
-      const stKey = s.statuses[dayIdx] || 'present';
+      const stKey = getSoldierStatusesForWeek(s.id)[dayIdx] || 'present';
       const st = STATUS_CONFIG[stKey] || STATUS_CONFIG.present;
       const after1330 = isMissionAfter1330(m);
       const needsWarning =
